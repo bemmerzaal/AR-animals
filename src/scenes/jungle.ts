@@ -4,16 +4,19 @@ import {
 import { moveActor, type Actor } from '../lib/actors'
 import { tex } from '../lib/assets'
 import { bigLeaf, cards, fern, jungleTree, palm, shaded } from '../lib/flora'
-import { clamp, fbm2, lerp, noise2, rng, smooth, TAU } from '../lib/math'
+import { clamp, curve, fbm2, lerp, noise2, rng, smooth, TAU, Track, loop, type Sample } from '../lib/math'
 import { clock, evenLight, grassTuft, ground, patch, rock, scatter, sway, vec2 } from '../lib/nature'
+import { swimmer, walker } from '../lib/species'
 import { Weather } from '../lib/weather'
 import type { World } from './world'
 
 const R = 13
 const WATER = -0.16
 const uLight = { value: 1 }
+/** Alles in deze wereld herhaalt zich samen met de bui. */
+const T = 80
 /** Bui: elke 80 seconden, de eerste begint na 16 seconden. */
-const STORM = { at: 16, every: 80, lasts: 30, flashes: [7, 13.5, 20] }
+const STORM = { at: 16, every: T, lasts: 30, flashes: [7, 13.5, 20] }
 
 const POOL = { x: -3.7, z: -4.3, r: 2.5 }
 const STREAM: [number, number][] = [[-3.7, -4.3], [-3.0, -1.4], [-4.4, 1.6], [-3.4, 4.6], [-4.6, 7.4], [-5.4, 9.2]]
@@ -193,7 +196,41 @@ export async function jungle(): Promise<World> {
   group.add(flock)
   const homes = Array.from({ length: 12 }, () => [r() * TAU, 3 + r() * 6, r() * 40, 0.8 + r() * 1.2])
 
+  // --- Dieren ---
   const actors: Actor[] = []
+  const add = async (name: Parameters<typeof walker>[0], track: Track, pose: Actor['pose'], scale = 1) => {
+    const w = await walker(name)
+    w.scale.multiplyScalar(scale)
+    actors.push({ w, track, pose })
+    group.add(w)
+  }
+  const calm = { turnSmooth: 0.4, pivot: 45 }
+  const drink = curve([[0, 1], [7, 1], [9.5, 0], [70, 0], [73, 1]], T)
+  const roar = curve([[0, 0], [29, 0], [30.2, 1], [33.5, 1], [35, 0]], T)
+  const duck = curve([[0, 0], [35, 0], [37, 0.45], [45, 0.45], [47, 0]], T)
+  const munch = (a: number) => curve([[0, 1], [6 + a, 1], [7.5 + a, 0], [16, 0], [44 + a, 0], [47 + a, 1]], T)
+  const birds = await Promise.all([0, 1].map(() => swimmer('macaw')))
+  await Promise.all([
+    // De tijger drinkt, loopt naar zijn uitkijk en brult daar door het onweer heen
+    add('tiger', new Track([
+      { t: 0, p: [0.7, -3.6] }, { t: 10, p: [0.7, -3.6] }, { t: 14, p: [3.3, -5.7] }, { t: 18, p: [6.5, -5] }, { t: 22.4, p: [8.1, -1.6] }, { t: 26.4, p: [8.3, 1.9] },
+      { t: 50, p: [8.3, 1.9] }, { t: 52.8, p: [6.4, 0.9] }, { t: 56.2, p: [5.6, -1.7] }, { t: 59.6, p: [3.6, -3.4] }, { t: 63, p: [0.7, -3.6] },
+    ], T, calm), (t) => ({ graze: drink(t), headUp: roar(t) * 1.6, crouch: duck(t), tail: 1.2 })),
+    // Gorillafamilie aan de voorkant
+    add('gorilla', new Track([
+      { t: 0, p: [1.0, 5.6] }, { t: 8, p: [1.0, 5.6] }, { t: 13, p: [3.9, 6.2] }, { t: 52, p: [3.9, 6.2] }, { t: 57, p: [1.0, 5.6] },
+    ], T, calm), (t) => ({ graze: munch(0)(t) * 0.7, look: Math.sin(t * 0.4) * 0.3 })),
+    add('gorilla', new Track([
+      { t: 0, p: [3.4, 2.6] }, { t: 11, p: [3.4, 2.6] }, { t: 15.4, p: [5.3, 4.4] }, { t: 48, p: [5.3, 4.4] }, { t: 52.4, p: [3.4, 2.6] },
+    ], T, calm), (t) => ({ graze: munch(2)(t) * 0.8, look: Math.sin(t * 0.5 + 2) * 0.3 }), 0.84),
+    add('gorilla', new Track([
+      { t: 0, p: [0.2, 3.4] }, { t: 4, p: [0.2, 3.4] }, { t: 8.4, p: [2.0, 4.3] }, { t: 12, p: [2.0, 4.3] }, { t: 16.6, p: [3.9, 4.6] },
+      { t: 55, p: [3.9, 4.6] }, { t: 59.4, p: [2.0, 4.3] }, { t: 65, p: [2.0, 4.3] }, { t: 69.4, p: [0.2, 3.4] },
+    ], T, { turnSmooth: 0.3, pivot: 70 }), (t) => ({ look: Math.sin(t * 0.8 + 1) * 0.4 }), 0.5),
+  ])
+  const flight = loop([[6.2, 4.6, 0], [2.6, 4.0, 5.6], [-3.6, 4.8, 5.2], [-6.4, 5.4, -0.6], [-2.8, 4.9, -5.4], [3.8, 4.3, -5.2]], 10)
+  const air: Sample = { pos: new Vector3(), yaw: 0, pitch: 0, speed: 0, turn: 0, dist: 0 }
+  group.add(...birds)
 
   const weather = new Weather({ kind: 'rain', radius: R - 0.1, top: 9.5, height: (x, z) => Math.max(height(x, z), WATER), ...STORM })
   group.add(weather)
@@ -211,12 +248,23 @@ export async function jungle(): Promise<World> {
     sky: { top: new Color(0x9fc2bd), horizon: new Color(0xdde5cf), ground: new Color(0x8b9a78) },
     camera: { from: [13, 9.5, 17], to: [-0.6, 1.1, -0.6] },
     sound: { bed: 'jungle', volume: 0.8, cues: [
+      { name: 'macaw', at: 3, every: T / 2, volume: 0.6 }, { name: 'gorilla', at: 9, every: T, volume: 0.7 }, { name: 'tiger', at: 29.8, every: T, volume: 0.9 },
+      { name: 'gorilla', at: 58, every: T, volume: 0.6 },
       { name: 'rain', at: STORM.at, every: STORM.every, volume: 0.8 },
       ...STORM.flashes.map((f, i) => ({ name: 'thunder', at: STORM.at + f + 0.5 + i * 0.4, every: STORM.every, volume: 0.9 - i * 0.15 })),
     ] },
     mood: weather.mood,
-    update(t) {
+    update(t, dt) {
       for (const a of actors) moveActor(a, t, height)
+      birds.forEach((b, i) => {
+        flight.at(t - i * 0.42, air)
+        b.position.copy(air.pos)
+        b.position.y += i * 0.45
+        b.position.x += i * 0.5
+        b.rotation.set(-air.pitch, air.yaw, clamp(-air.turn * 0.5, -0.6, 0.6))
+        // Slagen afwisselen met een korte glijvlucht
+        b.stroke(dt, 2.6, 0.62 * (0.25 + 0.75 * smooth(-0.6, 0, Math.sin(t * 1.26 + i * 1.7))))
+      })
       weather.update(t, group.userData.viewHeight as number | undefined)
       const wetness = weather.amount
       soil.roughness = 0.95 - wetness * 0.4

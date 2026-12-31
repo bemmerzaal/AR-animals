@@ -9,7 +9,7 @@ import { patch } from './nature'
  * Zwemmers hebben geen skelet nodig: een golf door het lichaam oogt vloeiender.
  * Modellen kijken langs +Z, zijn 1 lang en staan met het midden op de oorsprong.
  */
-export type Stroke = 'side' | 'dorsal' | 'ray' | 'turtle' | 'rest'
+export type Stroke = 'side' | 'dorsal' | 'ray' | 'turtle' | 'bird' | 'rest'
 
 const BEND: Record<Stroke, string> = {
   // Vis en haai: staart slaat zijwaarts
@@ -28,6 +28,10 @@ const BEND: Record<Stroke, string> = {
     p.y += f * uAmp * 1.5 * (w - uBody) * 2.2 * (sin(ph - w * 2.0) + 0.15);
     p.z += f * uAmp * 1.1 * (w - uBody) * 1.8 * cos(ph - w * 2.0);
     p.y += b * uAmp * 0.12 * sin(ph * 0.5);`,
+  // Vogel: de vleugels draaien om de schouder, de punten slepen na
+  bird: `float side = p.x < 0.0 ? -1.0 : 1.0; float w = max(0.0, abs(p.x) - 0.05);
+    float a = uAmp * (sin(ph - w * 1.8) + 0.25) - uTurn * side * 0.12;
+    p.x -= side * w * (1.0 - cos(a)); p.y += w * sin(a) - (w > 0.0 ? 0.0 : uAmp * 0.03 * sin(ph));`,
   // Zeehond op het ijs: ademt en rekt zich
   rest: `float s = p.z + 0.5; p.y += uAmp * s * s * (0.5 + 0.5 * sin(ph)); p.x += uTurn * s * s * 0.3;`,
 }

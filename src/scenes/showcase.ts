@@ -11,6 +11,12 @@ export const ANIMALS: { id: LandName | SeaName; title: string; fact: string }[] 
   { id: 'zebra', title: 'Zebra', fact: 'Schouderhoogte 1,35 m' },
   { id: 'gazelle', title: 'Gazelle', fact: 'Schouderhoogte 70 cm' },
   { id: 'polarbear', title: 'IJsbeer', fact: 'Schouderhoogte 1,45 m' },
+  { id: 'tiger', title: 'Tijger', fact: 'Schouderhoogte 1,05 m' },
+  { id: 'gorilla', title: 'Gorilla', fact: 'Rughoogte 1,3 m' },
+  { id: 'macaw', title: 'Ara', fact: 'Lengte 1 m' },
+  { id: 'wolf', title: 'Wolf', fact: 'Schouderhoogte 85 cm' },
+  { id: 'reindeer', title: 'Rendier', fact: 'Schouderhoogte 1,15 m' },
+  { id: 'fox', title: 'Vos', fact: 'Schouderhoogte 45 cm' },
   { id: 'shark', title: 'Witte haai', fact: 'Lengte 4,2 m' },
   { id: 'orca', title: 'Orka', fact: 'Lengte 5,2 m' },
   { id: 'dolphin', title: 'Dolfijn', fact: 'Lengte 2,4 m' },
@@ -25,6 +31,8 @@ const VOICE: Record<LandName | SeaName, Soundscape> = {
   lion: voice('savanna', 'lion', 18), lioness: voice('savanna', 'lioness', 13), elephant: voice('savanna', 'elephant', 16),
   giraffe: voice('savanna', 'giraffe', 11), zebra: voice('savanna', 'zebra', 13), gazelle: voice('savanna', 'gazelle', 10),
   polarbear: voice('polar', 'bear', 14), seal: voice('polar', 'seal', 11), orca: voice('reef', 'orca', 15, 0.5),
+  tiger: voice('jungle', 'tiger', 14), gorilla: voice('jungle', 'gorilla', 15), macaw: voice('jungle', 'macaw', 11),
+  wolf: voice('winter', 'wolf', 18), reindeer: voice('winter', 'reindeer', 12), fox: voice('winter', 'fox', 11),
   shark: voice('reef', 'shark', 15), dolphin: voice('reef', 'dolphin', 12), manta: voice('reef', 'swim', 12), turtle: voice('reef', 'swim', 12),
   tang: voice('reef', 'swim', 12), clownfish: voice('reef', 'swim', 12),
 }
@@ -72,8 +80,8 @@ export async function showcase(id: LandName | SeaName): Promise<World> {
     const s = await swimmer(id as SeaName)
     group.add(s)
     const L = SEA[id as SeaName].length, y = Math.max(0.9, L * 0.45), q = R * 0.66
-    const path = loop([[q, y, 0], [0, y * 1.12, q], [-q, y, 0], [0, y * 0.9, -q]], 7 + L * 1.6)
-    const beat = id === 'turtle' ? 0.4 : id === 'manta' ? 0.32 : 0.75
+    const path = loop([[q, y, 0], [0, y * 1.12, q], [-q, y, 0], [0, y * 0.9, -q]], id === 'macaw' ? 5 : 7 + L * 1.6)
+    const beat = id === 'turtle' ? 0.4 : id === 'manta' ? 0.32 : id === 'macaw' ? 2.6 : 0.75
     update = (t, dt) => {
       const p = path.at(t, sample)
       s.position.copy(p.pos)

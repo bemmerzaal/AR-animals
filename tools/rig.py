@@ -55,6 +55,30 @@ LAND = {
                   hind_leg=[(-.30, .47), (-.25, .37), (-.40, .27), (-.365, .025)],
                   hips=(-.28, .53), spine=(-.12, .54), chest=(.12, .52), neck1=(.23, .57), neck2=(.33, .67), head=(.43, .79),
                   nose=(.52, .62), tail=[(-.42, .60), (-.455, .48), (-.475, .36), (-.48, .27)]),
+    # unbend: zie unbend(); de gewrichten horen bij de rechtgebogen houding
+    'tiger': dict(front=(.763, 0, .670), unbend=(.12, .40, 38, .28, .46), faces=20000,
+                  front_leg=[(.24, .40), (.265, .26), (.30, .10), (.34, .025)],
+                  hind_leg=[(-.26, .42), (-.20, .27), (-.34, .14), (-.27, .025)],
+                  hips=(-.26, .46), spine=(-.08, .46), chest=(.16, .45), neck1=(.32, .51), neck2=(.40, .55), head=(.46, .58),
+                  nose=(.61, .51), tail=[(-.37, .48), (-.42, .33), (-.49, .19), (-.60, .20)]),
+    'wolf': dict(front=(.17, 0, .985), unbend=(.18, .44, 76, .38, .52), faces=18000,
+                 front_leg=[(.19, .42), (.17, .33), (.225, .13), (.27, .025)],
+                 hind_leg=[(-.32, .47), (-.26, .33), (-.44, .17), (-.37, .025)],
+                 hips=(-.32, .52), spine=(-.14, .53), chest=(.08, .53), neck1=(.22, .58), neck2=(.32, .63), head=(.42, .67),
+                 nose=(.55, .58), tail=[(-.44, .56), (-.49, .42), (-.50, .29), (-.53, .17)]),
+    'fox': dict(front=Z, unbend=(.24, .42, 45, .46, .58), faces=14000,
+                front_leg=[(.22, .42), (.205, .33), (.235, .10), (.27, .025)],
+                hind_leg=[(-.15, .44), (-.10, .31), (-.24, .18), (-.18, .025)],
+                hips=(-.15, .50), spine=(-.02, .51), chest=(.12, .50), neck1=(.25, .56), neck2=(.31, .65), head=(.36, .71),
+                nose=(.50, .63), tail=[(-.26, .53), (-.36, .38), (-.42, .22), (-.47, .06)]),
+    'reindeer': dict(front=X, faces=18000, front_leg=[(.13, .44), (.12, .35), (.155, .19), (.18, .02)],
+                     hind_leg=[(-.34, .46), (-.30, .36), (-.43, .27), (-.36, .02)],
+                     hips=(-.32, .50), spine=(-.14, .50), chest=(.06, .50), neck1=(.20, .54), neck2=(.28, .60), head=(.36, .65),
+                     nose=(.49, .55), tail=[(-.41, .56), (-.425, .55), (-.44, .54), (-.455, .53)]),
+    'gorilla': dict(front=X, faces=18000, front_leg=[(.12, .66), (.08, .39), (.17, .12), (.18, .02)],
+                    hind_leg=[(-.18, .40), (-.08, .25), (-.14, .07), (-.07, .02)],
+                    hips=(-.20, .47), spine=(-.10, .56), chest=(.04, .66), neck1=(.10, .76), neck2=(.14, .80), head=(.18, .83),
+                    nose=(.33, .72)),
 }
 SEA = {
     'clownfish': dict(front=-Z, faces=2600, tex=512),
@@ -65,6 +89,8 @@ SEA = {
     'manta': dict(front=(-.59, .81, 0), up=(.81, .59, 0), faces=12000, whip=True),
     'turtle': dict(front=X, faces=14000),
     'seal': dict(front=X, faces=14000, base=True),
+    # De ruwe ara zit rechtop met de kop omlaag; in vlucht wijst de snavel naar voren
+    'macaw': dict(front=Y, up=X, faces=9000, lift_head=(.29, .42, 80)),
 }
 
 PARENT = {'spine': 'hips', 'chest': 'spine', 'neck1': 'chest', 'neck2': 'neck1', 'head': 'neck2', 'ear_l': 'head', 'ear_r': 'head',
@@ -161,6 +187,28 @@ def arc(v, a, b, deg, y0):
     k = s > 0
     out[k, 1] = (y0 + r - d * np.cos(phi) + rest * np.sin(phi))[k]
     out[k, 2] = (a + d * np.sin(phi) + rest * np.cos(phi))[k]
+    return out
+
+
+def unbend(v, a, b, deg, lo, hi):
+    """Draait een kop die opzij kijkt weer recht: rolt de bocht in de nek (vanaf z=a, booglengte b-a) uit.
+
+    Onder y=lo blijft alles staan (borst en voorpoten), boven y=hi werkt de volle correctie.
+    """
+    sg, t, L = np.sign(deg), np.radians(abs(deg)), b - a
+    r = L / t
+    x0 = np.median(v[(np.abs(v[:, 2] - a) < .03) & (v[:, 1] > hi - .05), 0])
+    q, f = r - sg * (v[:, 0] - x0), v[:, 2] - a
+    phi, rho = np.arctan2(f, q), np.hypot(q, f)
+    # Voorbij de bocht draait de kop star mee
+    end_q, end_f = q * np.cos(t) + f * np.sin(t), f * np.cos(t) - q * np.sin(t)
+    past = phi > t
+    x = x0 + sg * (r - np.where(past, end_q, rho))
+    z = a + np.where(past, L + end_f, phi * r)
+    k = np.where(f > 0, smooth(lo, hi, v[:, 1]), 0)
+    out = v.copy()
+    out[:, 0] += (x - v[:, 0]) * k
+    out[:, 2] += (z - v[:, 2]) * k
     return out
 
 
@@ -354,7 +402,7 @@ def tidy(name, order, v, W, J):
             blend(ear, smooth(.13, .20, x) * smooth(.40, .46, v[:, 1]) * smooth(.06, .085, v[:, 2] + (x - .2) * .25))
         tusk = (np.abs(v[:, 0]) > .062) & (v[:, 2] > .30) & (v[:, 1] < .50)
         blend('head', tusk.astype(float))
-    if name in ('gazelle', 'giraffe'):
+    if name in ('gazelle', 'giraffe', 'reindeer'):
         # Hoorns, oren en snuit zijn star
         blend('head', smooth(J['head'][1] + .02, J['head'][1] + .06, v[:, 1]))
     return W / W.sum(1, keepdims=True)
@@ -468,6 +516,14 @@ def main(src, dst, names):
         if name in LAND:
             lo, hi = v.min(0), v.max(0)
             v -= [(lo[0] + hi[0]) / 2 if s.get('mid') is None else s['mid'], lo[1], (lo[2] + hi[2]) / 2]
+            if 'unbend' in s:
+                v = unbend(v, *s['unbend'])
+                v[:, 2] -= (v[:, 2].min() + v[:, 2].max()) / 2
+            if name == 'reindeer':
+                # Een rendier heeft een kort staartje, geen pompon
+                q = (v[:, 2] < -.41) & (v[:, 1] > .48)
+                base = np.array([np.median(v[q, 0]), .56, -.41])
+                v[q] = base + (v[q] - base) * [.55, .6, .5] - Y * ((-.41 - v[q, 2]) * .35)[:, None]
             set_v(o, v)
             decimate(o, s['faces'])
             v = get_v(o)
@@ -503,6 +559,12 @@ def main(src, dst, names):
             v[:, 0] -= np.polyval(np.polyfit(zs, mid, s['straight']), v[:, 2])
         lo, hi = v.min(0), v.max(0)
         v = (v - (lo + hi) / 2) / (hi[2] - lo[2])
+        if 'lift_head' in s:
+            a, b, deg = s['lift_head']
+            mid = np.abs(v[:, 0]) < .05
+            y0 = np.median(v[mid & (np.abs(v[:, 2] - a) < .03), 1])
+            k = 1 - smooth(.05, .085, np.abs(v[:, 0]))[:, None]
+            v = v * (1 - k) + arc(v, a, b, deg, y0) * k
         if s.get('whip'):
             v = whip_tail(v)
         if s.get('base'):

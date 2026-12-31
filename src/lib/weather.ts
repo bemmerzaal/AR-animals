@@ -80,7 +80,7 @@ export class Weather extends Group {
           vec4 v = modelViewMatrix * vec4(p, 1.0);
           vec3 side = normalize(cross(mat3(modelViewMatrix) * dir, v.xyz));
           v.xyz += side * corner.x * 0.011 * length(modelMatrix[0].xyz);
-          vA = step(id, uFall) * (0.25 + 0.75 * corner.y) * smoothstep(0.0, 0.06, f);
+          vA = step(id, uFall) * (0.25 + 0.75 * corner.y) * smoothstep(0.0, 0.06, f) * smoothstep(1.5, 6.0, -v.z / length(modelMatrix[0].xyz)); // vlak voor de camera onzichtbaar
           gl_Position = vA > 0.0 ? projectionMatrix * v : vec4(2.0);
         }`,
       fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(vec3(0.62, 0.7, 0.78), vA * 0.42); }',

@@ -11,8 +11,13 @@ Wildspoor: web-AR met dieren, voor iPhone en Android. three.js + 8th Wall-engine
 
 ## Change log
 
+### 2026-12-31 — Dieren in jungle en winterbos
+- Tijger, gorilla, ara, wolf, rendier en vos (Tripo 3D, 30 credits) via `tools/rig.py`; `unbend` rolt een opzij gedraaide nek recht, dus een gedraaide kop is geen reden om opnieuw te genereren
+- Eén lus per wereld is even lang als de bui (`T`): de tijger brult tijdens het onweer, de wolven naderen in de sneeuwstorm en jagen zodra die gaat liggen
+- `Swimmer` heeft een slag `bird` voor de ara
+
 ### 2026-12-31 — Jungle en winterbos met weer
-- Nieuw: `src/scenes/jungle.ts` (id `jungle`) en `src/scenes/winter.ts` (id `winterbos`); dieren moeten er nog in, via de lege lijst `actors`
+- Nieuw: `src/scenes/jungle.ts` (id `jungle`) en `src/scenes/winter.ts` (id `winterbos`)
 - `src/lib/weather.ts`: buien op scènetijd (`at`, `every`, `lasts`). `World.mood` dimt zon en omgeving en stuurt de wind (`gust` in `nature.ts`)
 - Geluid van regen, donder en sneeuwstorm hangt als cue aan dezelfde `STORM`-constante, met `every` gelijk aan die van de bui
 - `src/lib/actors.ts`: gedeelde routehulp voor landdieren, ook gebruikt door de savanne
