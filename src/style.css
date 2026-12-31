@@ -52,6 +52,13 @@ body:not([data-mode='ar']) .ar-only { display: none; }
   position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--bone);
   padding: var(--s3) var(--edge) calc(var(--s3) + env(safe-area-inset-bottom)); display: grid; gap: var(--s3);
 }
+.sizer { display: grid; grid-template-columns: auto 1fr 3.2em; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s4); background: var(--bone); border-radius: var(--r2); font-weight: 620; }
+.sizer output { text-align: right; font-variant-numeric: tabular-nums; }
+.sizer input { appearance: none; -webkit-appearance: none; width: 100%; height: 48px; margin: 0; background: none; cursor: pointer; touch-action: none; }
+.sizer input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(var(--moss), var(--moss)) center / 2px 100% no-repeat, var(--line); }
+.sizer input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+.sizer input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; background: var(--ink); }
+.sizer input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--ink); }
 .scenes, .animals { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--edge) * -1); padding: 3px var(--edge); }
 .scenes::-webkit-scrollbar, .animals::-webkit-scrollbar { display: none; }
 .scenes button { min-height: 48px; padding: 0 var(--s4); border-radius: var(--r2); border: 1px solid var(--line); white-space: nowrap; font-weight: 620; transition: background-color 180ms, color 180ms; }

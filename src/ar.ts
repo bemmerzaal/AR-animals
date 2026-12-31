@@ -30,6 +30,9 @@ export function loadEngine() {
 
 export type ArStatus = 'camera' | 'zoeken' | 'geplaatst' | 'fout'
 
+/** Grenzen van de grootteschuif; 1 is de beginmaat. Knijpen houdt dezelfde grenzen aan. */
+export const SIZE = { min: 0.2, max: 5 }
+
 interface Found { name: string; position: THREE.Vector3Like; rotation: THREE.QuaternionLike; scale: number; scaledWidth: number; scaledHeight: number }
 
 export class ArSession {
@@ -39,11 +42,17 @@ export class ArSession {
   private scene?: THREE.Scene
   private camera?: THREE.PerspectiveCamera
   private placed: 'nee' | 'poster' | 'tik' = 'nee'
-  private goal = { pos: new THREE.Vector3(), yaw: 0, size: 0.03 }
+  /** `radius` is de straal op tafel. Die hangt niet af van welke wereld er staat. */
+  private goal = { pos: new THREE.Vector3(), yaw: 0, radius: 0.2 }
+  private radius = 0.2
+  /** Laatste metingen van de poster; één uitschieter mag de grootte niet veranderen. */
+  private widths: number[] = []
+  private sizeSet = false
+  private shown?: unknown
   private user = { scale: 1, yaw: 0, shift: new THREE.Vector3() }
   private last = 0
   private pointers = new Map<number, { x: number; y: number }>()
-  private pinch?: { d: number; a: number; scale: number; yaw: number }
+  private pinch?: { d: number; a: number; scale: number; yaw: number; zoom: boolean }
   private moved = 0
   private abort = new AbortController()
 
@@ -51,6 +60,7 @@ export class ArSession {
     readonly canvas: HTMLCanvasElement,
     private sceneId: string,
     private onStatus: (s: ArStatus, detail?: string) => void,
+    private onSize: (scale: number) => void = () => {},
   ) {}
 
   /** Moet vanuit een tik worden aangeroepen: iOS geeft anders geen bewegingssensor vrij. */
@@ -102,7 +112,7 @@ export class ArSession {
         const dt = (now - this.last) / 1000
         this.last = now
         if (!this.stage) return
-        this.follow(Math.min(1, dt * 7))
+        this.follow(Math.min(1, dt * 7), Math.min(1, dt * 12))
         if (this.placed !== 'nee') this.stage.update(dt)
       },
       onCameraStatusChange: ({ status }: { status: string }) => {
@@ -129,7 +139,12 @@ export class ArSession {
     const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(q)
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q)
     const width = d.scaledWidth * d.scale, h = d.scaledHeight * d.scale
-    this.goal.size = (width * 0.95) / w.radius
+    this.widths.push(width)
+    if (this.widths.length > 45) this.widths.shift()
+    const mid = [...this.widths].sort((a, b) => a - b)[this.widths.length >> 1] * 0.95
+    // Zodra iemand zelf de grootte kiest, blijft die staan
+    if (this.placed === 'nee') this.goal.radius = mid
+    else if (!this.sizeSet && Math.abs(mid / this.goal.radius - 1) > 0.03) this.goal.radius += (mid - this.goal.radius) * 0.1
     if (normal.y > 0.55) {
       // Poster ligt plat: de wereld staat er middenop
       this.goal.pos.copy(pos)
@@ -145,16 +160,22 @@ export class ArSession {
 
   private settle(how: 'poster' | 'tik') {
     this.placed = how
-    this.follow(1)
+    this.shown = undefined
+    this.follow(1, 1)
     this.stage!.anchor.visible = true
     this.stage!.time = 0
     this.onStatus('geplaatst')
   }
 
-  private follow(k: number) {
+  private follow(k: number, kSize: number) {
     const s = this.stage
     if (!s || this.placed === 'nee' || !s.current) return
-    const size = this.lifeSize ? this.user.scale : this.goal.size * this.user.scale
+    const want = (this.lifeSize ? s.current.radius : this.goal.radius) * this.user.scale
+    // Een andere wereld staat er meteen op maat; verder verloopt de grootte vloeiend
+    if (this.shown !== s.current) kSize = 1
+    this.shown = s.current
+    this.radius *= (want / this.radius) ** kSize
+    const size = this.radius / s.current.radius
     const a = s.anchor
     const to = this.goal.pos.clone().add(this.user.shift)
     if (this.lifeSize) to.y = 0
@@ -178,6 +199,8 @@ export class ArSession {
     const o = { signal: this.abort.signal }
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId)
+      // De eerste vinger van een nieuw gebaar: wis vingers die iOS nooit heeft afgemeld
+      if (e.isPrimary) this.pointers.clear()
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       this.moved = 0
       this.pinch = undefined
@@ -192,9 +215,14 @@ export class ArSession {
       if (this.placed === 'nee') return
       const [a, b] = [...this.pointers.values()]
       if (b) {
-        const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x)
-        this.pinch ??= { d, a: ang, scale: this.user.scale, yaw: this.user.yaw }
-        this.user.scale = THREE.MathUtils.clamp((this.pinch.scale * d) / this.pinch.d, 0.2, 14)
+        const d = Math.max(60, Math.hypot(a.x - b.x, a.y - b.y)), ang = Math.atan2(b.y - a.y, b.x - a.x)
+        this.pinch ??= { d, a: ang, scale: this.user.scale, yaw: this.user.yaw, zoom: false }
+        // Draaien met twee vingers verandert de afstand altijd een beetje; dat telt nog niet als knijpen
+        if (!this.pinch.zoom && Math.abs(Math.log(d / this.pinch.d)) > 0.12) {
+          this.pinch.zoom = true
+          this.pinch.d = d
+        }
+        if (this.pinch.zoom) this.setScale((this.pinch.scale * d) / this.pinch.d)
         this.user.yaw = this.pinch.yaw - (ang - this.pinch.a)
       } else if (this.moved > 8) {
         const y = this.stage!.anchor.position.y
@@ -210,7 +238,7 @@ export class ArSession {
         const p = this.floor(e.clientX, e.clientY, 0)
         if (!p || !this.camera || p.distanceTo(this.camera.position) > 8) return
         this.goal.pos.copy(p)
-        this.goal.size = 0.55 / this.stage.current.radius
+        this.goal.radius = 0.55
         this.goal.yaw = Math.atan2(this.camera.position.x - p.x, this.camera.position.z - p.z)
         this.settle('tik')
       }
@@ -222,15 +250,19 @@ export class ArSession {
   async show(id: string) {
     this.sceneId = id
     if (!this.stage) return
-    const before = this.stage.current?.radius
     await this.stage.show(id)
-    // Zelfde afmeting op tafel, ook als de nieuwe wereld in het echt kleiner is
-    if (before && this.stage.current) this.goal.size *= before / this.stage.current.radius
+  }
+
+  setScale(scale: number) {
+    this.user.scale = THREE.MathUtils.clamp(scale, SIZE.min, SIZE.max)
+    this.sizeSet = true
+    this.onSize(this.user.scale)
   }
 
   setLifeSize(on: boolean) {
     this.lifeSize = on
     this.user.scale = 1
+    this.onSize(1)
     this.user.shift.set(0, 0, 0)
   }
 
@@ -239,6 +271,9 @@ export class ArSession {
     this.placed = 'nee'
     this.user = { scale: 1, yaw: 0, shift: new THREE.Vector3() }
     this.lifeSize = false
+    this.widths = []
+    this.sizeSet = false
+    this.onSize(1)
     if (this.stage) this.stage.anchor.visible = false
     this.XR8?.XrController.recenter()
     this.onStatus('zoeken')
@@ -252,6 +287,6 @@ export class ArSession {
     this.scene = undefined
   }
   get debug() {
-    return { placed: this.placed, goal: this.goal, camera: this.camera, scene: this.scene }
+    return { placed: this.placed, goal: this.goal, radius: this.radius, user: this.user, camera: this.camera, scene: this.scene }
   }
 }

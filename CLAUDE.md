@@ -11,6 +11,11 @@ Wildspoor: web-AR met dieren, voor iPhone en Android. three.js + 8th Wall-engine
 
 ## Change log
 
+### 2026-12-31 — Grootteschuif in AR
+- Schuif `#size` (20–500%, logaritmisch) stuurt `ArSession.setScale`; knijpen gebruikt dezelfde grenzen
+- `goal.radius` is de straal op tafel, los van de wereld: snel wisselen vermenigvuldigde de grootte eerder dubbel
+- Posterbreedte is een mediaan over 45 metingen en ligt vast zodra iemand zelf schaalt; levensgroot gaat uit bij een hele wereld
+
 ### 2026-12-31 — Geen glijdende poten meer
 - `src/lib/walker.ts`: elke voet staat vast op een plek in de wereld (`feet[].plant`) tot hij een stap zet; na stoppen of bij draaien stapt het dier bij (`unsettled`)
 - `Track` heeft `pivot` (graden/s): op een stilstand draait het dier aan het eind naar de nieuwe looprichting

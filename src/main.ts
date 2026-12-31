@@ -1,5 +1,5 @@
 import QRCode from 'qrcode'
-import { ArSession, loadEngine, type ArStatus } from './ar'
+import { ArSession, loadEngine, SIZE, type ArStatus } from './ar'
 import { Ambience } from './audio'
 import { ANIMALS, SCENES, exists } from './scenes'
 import { Viewer } from './viewer'
@@ -51,6 +51,11 @@ async function choose(id: string) {
   const busy = [...scenes.children].find((b) => b.getAttribute('aria-pressed') === 'true')
   busy?.setAttribute('aria-busy', 'true')
   try {
+    // Een hele wereld op ware grootte is 30 meter breed; levensgroot is voor losse dieren
+    if (ar?.lifeSize && !ANIMALS.some((a) => a.id === id)) {
+      ar.setLifeSize(false)
+      $('life').setAttribute('aria-pressed', 'false')
+    }
     if (ar) await ar.show(id)
     else await viewer.stage.show(id)
     if (current !== id) return
@@ -78,11 +83,25 @@ function say(text: string, ms = 0) {
 function status(s: ArStatus, detail?: string) {
   if (s === 'camera') say('Geef toegang tot je camera.')
   if (s === 'zoeken') say('Richt op de poster. Geen poster? Tik op de vloer.')
-  if (s === 'geplaatst') say('Sleep, draai of knijp om de wereld te verplaatsen.', 4500)
+  $('sizer').hidden = s !== 'geplaatst'
+  if (s === 'geplaatst') say('Sleep om te verplaatsen, draai met twee vingers. De grootte stel je onderin in.', 5500)
   if (s === 'fout') {
     say(detail ?? 'AR werkt hier niet.')
   }
 }
+
+// --- Grootte ---
+// De schuif loopt in verhoudingen: naar links even ver kleiner als naar rechts groter, met 100% in het midden
+const slider = $<HTMLInputElement>('size')
+const span = Math.log(SIZE.max)
+function showSize(scale: number) {
+  const text = `${Math.round(scale * 100)}%`
+  if (document.activeElement !== slider || Math.abs(toScale(+slider.value) - scale) > 0.02 * scale) slider.value = String(Math.round((Math.log(scale) / span) * 100))
+  slider.setAttribute('aria-valuetext', text)
+  $('percent').textContent = text
+}
+const toScale = (v: number) => (Math.abs(v) < 4 ? 1 : Math.exp((v / 100) * span))
+slider.addEventListener('input', () => ar?.setScale(toScale(+slider.value)))
 
 // --- AR ---
 const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))
@@ -104,7 +123,7 @@ async function startAr() {
   body.dataset.mode = 'ar'
   $('life').setAttribute('aria-pressed', 'false')
   say('AR wordt geladen.')
-  ar = new ArSession(canvas, current, status)
+  ar = new ArSession(canvas, current, status, showSize)
   if (testAr) (window as unknown as { ar: ArSession }).ar = ar
   try {
     await ar.start(testAr)
@@ -119,6 +138,8 @@ function stopAr() {
   ar = undefined
   $('ar')?.remove()
   body.dataset.mode = 'home'
+  $('sizer').hidden = true
+  showSize(1)
   say('')
   viewer.start()
   void choose(current)

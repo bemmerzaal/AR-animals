@@ -34,6 +34,7 @@
 ## 5. Componenten
 - Knop: minimaal 48 px hoog. Signal alleen voor de hoofdactie.
 - Scènekiezer: rij onderin, altijd met de duim bereikbaar, ook tijdens AR.
+- Grootteschuif: alleen in AR zodra er iets staat, boven de scènekiezer. 100% in het midden, 20% tot 500%.
 - Melding: één regel bovenin, zegt wat je nu moet doen.
 
 ## 6. Techniek

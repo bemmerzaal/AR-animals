@@ -27,6 +27,11 @@
     </div>
 
     <main class="panel">
+      <label id="sizer" class="sizer" hidden>
+        <span>Grootte</span>
+        <input id="size" type="range" min="-100" max="100" step="1" value="0" />
+        <output id="percent" for="size">100%</output>
+      </label>
       <nav id="scenes" class="scenes" aria-label="Kies een wereld"></nav>
       <div id="animals" class="animals" role="group" aria-label="Kies een dier" hidden></div>
       <p id="blurb" class="blurb"></p>
