@@ -1,6 +1,6 @@
 # Wildspoor
 
-Wilde dieren in augmented reality, gewoon in de browser. Scan de QR-code op de poster en kijk hoe een savannejacht, een koraalrif of de poolzee op je tafel tot leven komt.
+Wilde dieren in augmented reality, gewoon in de browser. Scan de QR-code op de poster en kijk hoe een savannejacht, een koraalrif, een onweersbui in de jungle of een sneeuwstorm in het winterbos op je tafel tot leven komt.
 
 ## Zo gebruik je het
 
@@ -30,9 +30,10 @@ npm run build
 ```
 
 - `src/scenes/` bevat de werelden. Elke wereld is één lus, met routes als lijstjes van tijd en plaats.
+- `src/lib/weather.ts` laat het van tijd tot tijd regenen, onweren of sneeuwen; `src/lib/flora.ts` maakt de planten en bomen.
 - `src/lib/walker.ts` berekent de poten live, passend bij de snelheid. `src/lib/swimmer.ts` doet hetzelfde voor alles wat zwemt.
 - `tools/` maakt texturen, dieren en poster. Ander webadres? Draai `python3 tools/make-poster.py https://jouw-adres/`.
-- `?scene=savanne`, `rif`, `poolzee` of een dier zoals `shark` opent direct die keuze. Handig voor losse QR-codes.
+- `?scene=savanne`, `rif`, `jungle`, `winterbos`, `poolzee` of een dier zoals `shark` opent direct die keuze. Handig voor losse QR-codes.
 
 ## Publiceren
 

@@ -231,10 +231,134 @@ def fan():
     Image.fromarray(np.stack([g, g, g, m], -1).astype(np.uint8)).save(f'{OUT}/fan.webp', quality=86, method=6, exact=True)
 
 
+def _card(im, name, size, q=88):
+    """Bewaart een bladkaart; de kleur loopt door onder de doorzichtige rand, zodat er geen zoom ontstaat."""
+    a = np.asarray(im.resize(size, Image.LANCZOS)).copy()
+    rgb, al = a[..., :3].astype(float), a[..., 3:].astype(float) / 255
+    blur = gaussian_filter(rgb * al, (7, 7, 0)) / np.maximum(gaussian_filter(al, (7, 7, 0)), 1e-3)
+    a[..., :3] = np.where(al > .5, rgb, np.clip(blur, 0, 255))
+    Image.fromarray(a).save(f'{OUT}/{name}.webp', quality=q, method=6, exact=True)
+
+
+def _blade(d, x, y, ang, L, W, col, fold=.82, vein=None):
+    """Spits blad met lichte en donkere helft."""
+    ca, sa = np.cos(ang), np.sin(ang)
+    t = np.linspace(0, 1, 14)
+    w = W * np.sin(np.pi * t ** .75) ** .85
+    mid = np.stack([x + ca * t * L, y + sa * t * L], 1)
+    for s, k in ((1, 1.), (-1, fold)):
+        side = mid + s * w[:, None] * np.array([-sa, ca])
+        d.polygon([tuple(p) for p in np.concatenate([mid, side[::-1]])], fill=tuple(int(v) for v in np.clip(np.array(col) * k, 0, 255)) + (255,))
+    d.line([tuple(p) for p in mid], fill=tuple(int(v) for v in np.clip(np.array(vein or col) * 1.25, 0, 255)) + (255,), width=max(1, int(W * .1)))
+
+
+# Bosgrond: mos, afgevallen blad en aarde
+def moss():
+    b, f = fbm(beta=2.1), fbm(beta=.7, lo=18)
+    w, _ = worley(count=2600)
+    tuft = np.clip(1 - w[..., 0] / 15, 0, 1)
+    m = np.clip((b - .38) * 4 + (f - .5), 0, 1)
+    earth = ramp(f * .6 + b * .3, [(0, (44, 32, 22)), (.5, (82, 62, 42)), (1, (122, 96, 66))])
+    green = ramp(tuft * .6 + f * .45, [(0, (34, 46, 20)), (.5, (70, 90, 36)), (1, (120, 138, 62))])
+    col = earth * (1 - m[..., None]) + green * m[..., None]
+    im = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).convert('RGBA')
+    h = Image.new('L', (N, N), 0)
+    d, dh = ImageDraw.Draw(im), ImageDraw.Draw(h)
+    for _ in range(360):
+        x, y, a, L = rng.random() * N, rng.random() * N, rng.random() * 6.283, 26 + rng.random() * 34
+        c = [(118, 78, 40), (142, 102, 52), (92, 62, 38), (110, 104, 48)][rng.integers(4)]
+        for ox in (-N, 0, N):
+            for oy in (-N, 0, N):
+                _blade(d, x + ox, y + oy, a, L, L * .22, np.array(c) * (.7 + (_ % 7) * .08))
+                dh.line([x + ox, y + oy, x + ox + np.cos(a) * L, y + oy + np.sin(a) * L], fill=200, width=9)
+    save('moss', np.asarray(im)[..., :3], 80)
+    save('moss_n', normal(f * .25 + tuft * m * .5 + gaussian_filter(np.asarray(h) / 255., 2, mode='wrap') * .35, 7)[::2, ::2], 80)
+
+
+# Varenblad, wortel onderaan
+def fern():
+    im = Image.new('RGBA', (512, 1024), (60, 92, 30, 0))
+    d = ImageDraw.Draw(im)
+    for i in range(46):
+        t = i / 45
+        y = 1000 - t * 960
+        L = 225 * np.sin(np.pi * (t * .86 + .1)) ** .8 * (1 - t * .25)
+        for s in (-1, 1):
+            tone = .8 + .4 * rng.random()
+            _blade(d, 256, y, -np.pi / 2 + s * (1.28 - t * .55), L, 13 + 5 * (1 - t), np.array([78, 118, 40]) * tone, .74)
+    d.line([256, 1020, 256, 40], fill=(120, 128, 62, 255), width=7)
+    _card(im, 'fern', (256, 512))
+
+
+# Tak met brede bladeren voor het bladerdak
+def broad():
+    im = Image.new('RGBA', (1024, 1024), (52, 84, 30, 0))
+    d = ImageDraw.Draw(im)
+    for _ in range(210):
+        r, a = 370 * rng.random() ** .5, rng.random() * 6.283
+        x, y = 512 + r * np.cos(a), 512 + r * np.sin(a)
+        tone = .55 + .75 * rng.random()
+        base = np.array([64, 104, 38]) if rng.random() > .15 else np.array([110, 132, 50])
+        _blade(d, x, y, a + (rng.random() - .5) * 2.2, 88 + rng.random() * 56, 25 + rng.random() * 9, base * tone, .8)
+    _card(im, 'broad', (512, 512))
+
+
+# Sparrentak met sneeuw, wortel onderaan
+def spruce():
+    im = Image.new('RGBA', (768, 1024), (44, 62, 48, 0))
+    d = ImageDraw.Draw(im)
+    twigs = [(384, 1015, -np.pi / 2, 960)]
+    for i in range(15):
+        t = i / 15
+        for s in (-1, 1):
+            twigs.append((384, 960 - t * 830, -np.pi / 2 + s * (1.02 - t * .3), (1 - t) ** .8 * 380 + 60))
+    for x, y, a, L in twigs:
+        d.line([x, y, x + np.cos(a) * L, y + np.sin(a) * L], fill=(70, 54, 40, 255), width=7)
+        for k in range(int(L / 4.2)):
+            q = k * 4.2
+            for s in (-1, 1):
+                l = (40 + 14 * rng.random()) * min(1, (L - q) / 40 + .35)
+                b = a + s * (.75 + .3 * rng.random())
+                px, py = x + np.cos(a) * q, y + np.sin(a) * q
+                c = np.array([42, 68, 46]) * (.65 + .7 * rng.random())
+                d.line([px, py, px + np.cos(b) * l, py + np.sin(b) * l], fill=tuple(int(v) for v in c) + (255,), width=4)
+    snow = Image.new('L', im.size, 0)
+    ds = ImageDraw.Draw(snow)
+    for x, y, a, L in twigs:
+        q = L * .12
+        while q < L * .95:
+            r = (13 + 17 * rng.random()) * (1.1 - .5 * q / L)
+            if rng.random() < .74:
+                px, py = x + np.cos(a) * q + rng.normal() * 5, y + np.sin(a) * q + rng.normal() * 5
+                ds.ellipse([px - r, py - r, px + r, py + r], fill=255)
+            q += r * .8
+    m = np.asarray(snow.filter(ImageFilter.GaussianBlur(3))).astype(float) / 255
+    f = np.asarray(Image.fromarray((fbm(1024, beta=1.2) * 255).astype(np.uint8)).crop((0, 0, 768, 1024))) / 255.
+    m = np.clip((m * (.55 + .7 * f) - .47) * 5, 0, 1)[..., None]
+    a = np.asarray(im).astype(float)
+    white = np.stack([214 + 38 * f, 226 + 26 * f, 238 + 16 * f], -1)
+    a[..., :3] = a[..., :3] * (1 - m) + white * m
+    a[..., 3:] = np.maximum(a[..., 3:], m * 255)
+    _card(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), 'spruce', (384, 512))
+
+
+# Berkenbast: wit met donkere strepen
+def birch():
+    f, b = fbm(512, beta=.9, lo=6), fbm(512, beta=2)
+    im = Image.fromarray(np.clip(ramp(f * .5 + b * .5, [(0, (176, 172, 162)), (.6, (222, 219, 210)), (1, (242, 240, 234))]), 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    for _ in range(95):
+        x, y, L = rng.random() * 512, rng.random() * 512, 8 + 50 * rng.random() ** 2
+        for ox in (-512, 0, 512):
+            for oy in (-512, 0, 512):
+                d.ellipse([x + ox - 1.5 - L * .06, y + oy - L, x + ox + 1.5 + L * .06, y + oy + L], fill=(52, 46, 42))
+    save('birch', np.asarray(im.filter(ImageFilter.GaussianBlur(.8))))
+
+
 if __name__ == '__main__':
     import sys
     from multiprocessing import Process
-    every = [soil, sand, rock, snow, bark, polyp, caustics, water, leaf, fan]
+    every = [soil, sand, rock, snow, bark, polyp, caustics, water, leaf, fan, moss, fern, broad, spruce, birch]
     jobs = [Process(target=f) for f in every if len(sys.argv) < 2 or f.__name__ in sys.argv]
     [j.start() for j in jobs]
     [j.join() for j in jobs]

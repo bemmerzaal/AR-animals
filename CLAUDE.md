@@ -11,6 +11,12 @@ Wildspoor: web-AR met dieren, voor iPhone en Android. three.js + 8th Wall-engine
 
 ## Change log
 
+### 2026-12-31 — Jungle en winterbos met weer
+- Nieuw: `src/scenes/jungle.ts` (id `jungle`) en `src/scenes/winter.ts` (id `winterbos`); dieren moeten er nog in, via de lege lijst `actors`
+- `src/lib/weather.ts`: buien op scènetijd (`at`, `every`, `lasts`). `World.mood` dimt zon en omgeving en stuurt de wind (`gust` in `nature.ts`)
+- Geluid van regen, donder en sneeuwstorm hangt als cue aan dezelfde `STORM`-constante, met `every` gelijk aan die van de bui
+- `src/lib/actors.ts`: gedeelde routehulp voor landdieren, ook gebruikt door de savanne
+
 ### 2026-12-31 — Alleen beeld en geluid per scène
 - Oogknop zet `body[data-clean]`: alles weg, een tik op het beeld haalt de knoppen terug (`setClean` in `src/main.ts`)
 - Geluid komt uit `public/sound` (ElevenLabs via `tools/sounds.py`); `World.sound` heeft een achtergrond en `cues` op scènetijd. Schuif je met de tijden in een scène, schuif dan ook de cues

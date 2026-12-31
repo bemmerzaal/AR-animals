@@ -5,7 +5,7 @@
 
 ## 1. Product
 - Naam: Wildspoor (aanname)
-- Wat het doet: scan de poster met je telefoon en er leeft een stukje savanne, rif of poolzee op je tafel.
+- Wat het doet: scan de poster met je telefoon en er leeft een stukje savanne, rif, jungle, winterbos of poolzee op je tafel.
 - Voor wie: iedereen met een telefoon, zonder app-installatie (aanname)
 
 ## 2. Merk

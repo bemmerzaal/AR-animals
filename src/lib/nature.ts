@@ -9,6 +9,8 @@ import { clamp, fbm2, lerp, noise2, rng, smooth, TAU } from './math'
 
 /** Eén klok voor alle wind-, water- en stromingsshaders. */
 export const clock = { value: 0 }
+/** Windkracht van het weer; 1 is een gewone dag. */
+export const gust = { value: 1 }
 
 /** Bladeren en gras houden aan beide kanten dezelfde belichting; anders wordt de achterkant zwart. */
 export const evenLight = <T extends Material>(m: T) => patch(m, 'even', (s) => {
@@ -35,8 +37,9 @@ export function patch(m: Material, key: string, fn: (s: Shader) => void) {
 export function sway(m: Material, amount: number, speed: number, height: number) {
   return patch(m, `sway${amount}${speed}${height}`, (s) => {
     s.uniforms.uTime = clock
+    s.uniforms.uGust = gust
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime, uGust;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -47,6 +50,7 @@ export function sway(m: Material, amount: number, speed: number, height: number)
           #endif
           float k = clamp(position.y / ${height.toFixed(3)}, 0.0, 1.4); k *= k;
           float w = sin(uTime * ${speed.toFixed(3)} + wo.x * 0.9 + wo.z * 0.7) + 0.5 * sin(uTime * ${(speed * 2.3).toFixed(3)} + wo.x * 2.1 - wo.z * 1.7);
+          w = w * (0.5 + 0.5 * uGust) + (uGust - 1.0) * 0.8;
           transformed.x += w * k * ${amount.toFixed(3)};
           transformed.z += cos(uTime * ${(speed * 0.8).toFixed(3)} + wo.z) * k * ${(amount * 0.6).toFixed(3)};
         }`,

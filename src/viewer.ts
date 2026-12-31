@@ -32,11 +32,11 @@ export class Viewer {
     })
     this.sky = new ShaderMaterial({
       side: BackSide, depthWrite: false,
-      uniforms: { top: { value: new Color(0xcfd3c2) }, horizon: { value: new Color(0xe9e5d3) }, ground: { value: new Color(0xb9b69f) } },
+      uniforms: { top: { value: new Color(0xcfd3c2) }, horizon: { value: new Color(0xe9e5d3) }, ground: { value: new Color(0xb9b69f) }, light: { value: 1 } },
       vertexShader: 'varying vec3 d; void main() { d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 d; uniform vec3 top, horizon, ground;
+      fragmentShader: `varying vec3 d; uniform vec3 top, horizon, ground; uniform float light;
         void main() { float h = normalize(d).y; vec3 c = mix(horizon, top, smoothstep(0.0, 0.55, h)); c = mix(c, ground, smoothstep(0.02, -0.5, h));
-          gl_FragColor = vec4(c, 1.0); #include <colorspace_fragment>
+          gl_FragColor = vec4(c * light, 1.0); #include <colorspace_fragment>
         }`.replace('; #include', ';\n#include'),
     })
     const dome = new Mesh(new SphereGeometry(200, 32, 24), this.sky)
@@ -95,6 +95,7 @@ export class Viewer {
 
   step(dt: number) {
     this.stage.update(dt)
+    this.sky.uniforms.light.value = this.stage.current?.mood?.env ?? 1
     this.controls.update()
     this.renderer.render(this.scene, this.camera)
   }

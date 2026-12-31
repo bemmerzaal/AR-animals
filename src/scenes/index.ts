@@ -1,12 +1,16 @@
+import { jungle } from './jungle'
 import { polar } from './polar'
 import { reef } from './reef'
 import { savanna } from './savanna'
 import { ANIMALS, showcase } from './showcase'
+import { winter } from './winter'
 import type { SceneInfo, World } from './world'
 
 export const SCENES: SceneInfo[] = [
   { id: 'savanne', title: 'Savanne', blurb: 'Twee leeuwinnen besluipen een groep zebra’s. Na dertien seconden breekt de jacht los.', load: savanna },
   { id: 'rif', title: 'Koraalrif', blurb: 'Een witte haai duikt dwars door een school vis, terwijl de schildpad rustig doorzwemt.', load: reef },
+  { id: 'jungle', title: 'Jungle', blurb: 'Een waterval in het regenwoud. Af en toe trekt er een onweersbui over.', load: jungle },
+  { id: 'winterbos', title: 'Winterbos', blurb: 'Een bevroren meer tussen de sparren. Af en toe steekt er een sneeuwstorm op.', load: winter },
   { id: 'poolzee', title: 'Poolzee', blurb: 'Orka’s maken samen een golf om een zeehond van haar schots te spoelen.', load: polar },
 ]
 export { ANIMALS }

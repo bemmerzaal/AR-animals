@@ -13,6 +13,11 @@ SOUNDS = {
     'savanna': (30, .4, -27, 'African savanna ambience in late afternoon, steady cicadas and crickets, warm dry wind through tall grass, distant doves and small birds'),
     'reef': (30, .4, -27, 'Scuba diver point of view at a coral reef, bright continuous streams of small bubbles rising, crisp crackling of snapping shrimp everywhere, light water movement'),
     'polar': (30, .4, -27, 'Arctic sea ambience, cold steady wind over ice floes, small waves lapping against ice, occasional soft ice creaks'),
+    'jungle': (30, .4, -27, 'Tropical rainforest ambience, waterfall in the distance, exotic birds calling, insects buzzing, tree frogs'),
+    'winter': (30, .4, -30, 'Quiet snowy pine forest in winter, soft cold wind through the trees, creaking wood, a distant raven'),
+    'rain': (30, .4, -24, 'Heavy tropical rain falling on big leaves in the jungle, steady downpour'),
+    'blizzard': (28, .4, -23, 'Snowstorm in a forest, strong howling wind gusts, blowing snow'),
+    'thunder': (8, .5, -3, 'One loud crack of thunder close by, followed by long rolling rumble'),
     'gallop': (14, .5, -5, 'Herd of zebras galloping hard on dry soil, continuous thundering hooves'),
     'zebra': (3, .5, -6, 'A zebra barking its alarm call, high pitched kwa-ha-ha braying'),
     'lion': (6, .5, -4, 'A male lion roaring, deep powerful roar followed by grunts, close'),
@@ -45,9 +50,10 @@ def make(name):
         f.flush()
         log = subprocess.run(['ffmpeg', '-hide_banner', '-i', f.name, '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr
         now = float(log.split('max_volume:')[1].split('dB')[0])
-        bed = dur == 30
+        bed = peak < -20  # achtergrond en weer: stereo, op luidheid gebracht
+        storm = name in ('rain', 'blizzard')
         fade = ['afade=t=in:d=0.01', f'areverse,afade=t=in:d={min(.6, dur / 5)},areverse']
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f.name, '-af', f'loudnorm=I={peak}:TP=-6:LRA=11,aresample=44100' if bed else ','.join([f'volume={peak - now}dB', *fade]), '-map_metadata', '-1',
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f.name, '-af', f'loudnorm=I={peak}:TP=-6:LRA=11,aresample=44100' + (f',afade=t=in:d=5,afade=t=out:st={dur - 7}:d=7' if storm else '') if bed else ','.join([f'volume={peak - now}dB', *fade]), '-map_metadata', '-1',
                         *(['-ac', '2', '-b:a', '96k'] if bed else ['-ac', '1', '-b:a', '64k']), os.path.join(OUT, name + '.mp3')], check=True)
     return name, cost
 

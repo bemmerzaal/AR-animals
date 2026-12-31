@@ -3,10 +3,10 @@ import {
   BufferGeometry, Points, PointsMaterial,
 } from 'three'
 import { tex } from '../lib/assets'
-import { clamp, curve, fbm2, noise2, rng, smooth, Track, type Key } from '../lib/math'
+import { moveActor, ring, type Actor } from '../lib/actors'
+import { curve, fbm2, noise2, rng, smooth, Track } from '../lib/math'
 import { acacia, clock, evenLight, grassTuft, ground, mound, patch, rock, scatter, sway, vec2 } from '../lib/nature'
 import { walker } from '../lib/species'
-import type { Pose, Walker } from '../lib/walker'
 import type { World } from './world'
 
 const R = 15.5
@@ -26,29 +26,6 @@ const height = (x: number, z: number) => {
 }
 
 const rad = Math.PI / 180
-const polar = (deg: number, r: number): [number, number] => [Math.cos(deg * rad) * r, Math.sin(deg * rad) * r]
-
-/** Maakt van hoek/afstand-sleutels een route met genoeg tussenpunten voor ronde bochten. */
-function ring(keys: { t: number; a: number; r: number }[]) {
-  const out: Key[] = []
-  keys.forEach((k, i) => {
-    out.push({ t: k.t, p: polar(k.a, k.r) })
-    const n = keys[i + 1]
-    if (!n) return
-    const steps = Math.floor(Math.abs(n.a - k.a) / 22)
-    for (let j = 1; j <= steps; j++) {
-      const u = j / (steps + 1)
-      out.push({ t: k.t + (n.t - k.t) * u, p: polar(k.a + (n.a - k.a) * u, k.r + (n.r - k.r) * u) })
-    }
-  })
-  return new Track(out, T, { pivot: 60 })
-}
-
-interface Actor {
-  w: Walker
-  track: Track
-  pose: (t: number) => Partial<Pose>
-}
 
 export async function savanna(): Promise<World> {
   const group = new Group()
@@ -164,7 +141,7 @@ export async function savanna(): Promise<World> {
     // Terug met een echte bocht aan beide kanten
     { t: 32.8, a: 345 - lag, r: 8.3 + dr }, { t: 34.2, a: 347 - lag, r: 9.3 + dr }, { t: 35.4, a: 341 - lag, r: 10.2 + dr },
     { t: 44.6, a: 294.5 + da, r: 10.5 + dr }, { t: 46.2, a: 288.5 + da, r: 10 + dr },
-  ])
+  ], T)
   const hunterPose = (t: number) => ({ crouch: crouch(t), graze: pant(t), tail: 0.7, look: crouch(t) > 0.5 ? 0 : undefined })
   await Promise.all([
     add('lioness', hunter(0, 0, 0), hunterPose),
@@ -182,7 +159,7 @@ export async function savanna(): Promise<World> {
         { t: 23.4, a: 309 + z.gap, r: (i ? 9 : 9.9) + z.dr }, { t: 25.5, a: 352 + z.gap * 0.8, r: (i ? 9.4 : 10.9) + z.dr * 0.8 },
         // Uitlopen in dezelfde richting: ze komen precies uit waar de lus begint
         { t: 30.4 + i * 0.3, a: 360 + z.a - 2 * nip, r: z.r }, { t: 37 + i * 1.3, a: 360 + z.a - 2 * nip, r: z.r }, { t: 38.6 + i * 1.3, a: 360 + z.a - nip, r: z.r },
-      ])
+      ], T)
       const eat = curve([[0, 1], [5 + i * 1.3, 1], [6.2 + i * 1.3, 0], [8 + i, 0], [9 + i * 0.3, i === 2 ? 0 : 1], [12.2, i === 2 ? 0 : 1], [12.9, 0], [38 + i, 0], [40.5 + i, 1]], T)
       const alert = curve([[0, 0], [12.4, 0], [13, 1], [16, 0], [27, 0], [29, 1], [36, 1], [38, 0]], T)
       return add('zebra', track, (t) => ({ graze: eat(t), headUp: alert(t) }), 0.93 + r() * 0.12)
@@ -237,7 +214,6 @@ export async function savanna(): Promise<World> {
   let next = 0, owed = 0
 
   const mark = new Vector3()
-  const sample = { pos: new Vector3(), yaw: 0, pitch: 0, speed: 0, turn: 0, dist: 0 }
   return {
     group, radius: R, bottom: -1.7,
     sun: { dir: new Vector3(-0.72, 0.62, 0.42), color: 0xffd9a0, intensity: 3.6 },
@@ -254,17 +230,10 @@ export async function savanna(): Promise<World> {
       ],
     },
     update(time, dt) {
-      for (const { w, track, pose } of actors) {
-        const s = track.at(time, sample)
-        w.position.set(s.pos.x, height(s.pos.x, s.pos.z), s.pos.z)
-        w.rotation.y = s.yaw
-        // Lijf volgt de helling
-        const f = 0.6 * w.gait.height
-        const sx = Math.sin(s.yaw) * f, sz = Math.cos(s.yaw) * f
-        w.rotation.x = -Math.atan2(height(s.pos.x + sx, s.pos.z + sz) - height(s.pos.x - sx, s.pos.z - sz), 2 * f) * 0.8
-        w.rotation.z = clamp(-s.turn * s.speed * 0.012, -0.22, 0.22)
-        const p = pose(time)
-        w.pose({ speed: s.speed, dist: s.dist, turn: s.turn, ...p }, time)
+      for (const actor of actors) {
+        const { w } = actor
+        const s = moveActor(actor, time, height)
+        const f = 0.6 * w.gait.height, sx = Math.sin(s.yaw) * f, sz = Math.cos(s.yaw) * f
         if (s.speed > 3.2 && dt > 0) {
           owed += dt * s.speed * 1.6
           while (owed > 1) {

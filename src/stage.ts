@@ -3,7 +3,7 @@ import {
   SRGBColorSpace, type Scene, type Texture, type WebGLRenderer,
 } from 'three'
 import { hdr } from './lib/assets'
-import { clock, water } from './lib/nature'
+import { clock, gust, water } from './lib/nature'
 import { world } from './scenes'
 import type { World } from './scenes/world'
 
@@ -92,6 +92,9 @@ export class Stage {
     water.scale.value = s
     w.group.userData.viewHeight = this.renderer.domElement.height
     w.update(this.time, dt)
+    this.sun.intensity = w.sun.intensity * (w.mood?.sun ?? 1)
+    this.scene.environmentIntensity = w.env.intensity * (w.mood?.env ?? 1)
+    gust.value = w.mood?.gust ?? 1
   }
 
   dispose() {

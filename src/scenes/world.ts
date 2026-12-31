@@ -20,6 +20,8 @@ export interface World {
   sky: { top: Color; horizon: Color; ground: Color }
   camera: { from: [number, number, number]; to: [number, number, number] }
   sound: Soundscape
+  /** Weer van dit moment: keer zon en hemellicht, en windkracht. De wereld werkt dit zelf bij. */
+  mood?: { sun: number; env: number; gust: number }
   update(time: number, dt: number): void
 }
 
