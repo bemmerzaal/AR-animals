@@ -7,7 +7,8 @@ import { clamp, lerp, mod, smooth, TAU } from './math'
 
 /**
  * Viervoeter op een vast skelet (zie tools/rig.py). De bewegingen worden live berekend:
- * de voet volgt een baan die past bij de echte snelheid, dus poten glijden niet over de grond.
+ * een voet die op de grond staat blijft op die plek staan tot hij weer een stap zet, ook in een
+ * bocht, bij draaien op de plek en bij het tot stilstand komen.
  *
  * Botten: hips, spine, chest, neck1, neck2, head, tail1..3, trunk1..4 (olifant)
  * en per poot {fl,fr,bl,br}_{a,b,c,d}: schouder/heup, elleboog/knie, pols/hak, voet.
@@ -55,7 +56,6 @@ const GALLOP: Record<Leg, number> = { bl: 0, br: 0.12, fl: 0.5, fr: 0.62 }
 export class Walker extends Object3D {
   private bones: Record<string, Bone> = {}
   private rest: Record<string, Vector3> = {}
-  private angle: Record<string, number> = {}
   private rootY: number
   readonly mesh: SkinnedMesh
   private q = new Quaternion()
@@ -103,7 +103,6 @@ export class Walker extends Object3D {
     b.quaternion.setFromAxisAngle(X, x)
     if (y) b.quaternion.premultiply(this.q.setFromAxisAngle(Y, y))
     if (z) b.quaternion.multiply(this.q.setFromAxisAngle(this.zAxis, z))
-    this.angle[name] = x
   }
   private zAxis = new Vector3(0, 0, 1)
 
@@ -127,12 +126,20 @@ export class Walker extends Object3D {
     const jump = dt < 0 || dt > 0.5
     const advance = p.dist - this.lastDist + (jump ? 0 : pivot * dt)
     this.lastDist = p.dist
-    if (Math.abs(advance) < 5) this.phase += advance / Math.max(0.05, this.stride)
+    let step = Math.abs(advance) < 5 ? Math.max(0, advance) / Math.max(0.05, this.stride) : 0
+    // Staan de poten na het stoppen nog niet onder het lijf, dan stapt het dier rustig bij
+    if (!jump && dt > 0 && this.unsettled) step = Math.max(step, (0.7 / Math.sqrt(g.height)) * dt)
+    this.phase += step
+    if (dt > 0 && !jump) this.cadence = step / dt
+    else if (jump) this.cadence = speed / Math.max(0.05, this.stride)
     // Een bijna gestrekt gewricht slaat snel om; 1,5% van een pas uitsmeren haalt de schok eruit
-    this.ease = jump ? 1 : 1 - Math.exp(-Math.abs(advance) / (0.015 * Math.max(0.05, this.stride)) - dt * 20)
+    this.ease = jump ? 1 : 1 - Math.exp(-step / 0.015 - dt * 20)
     const ph = this.phase
     const duty = lerp(0.64, 0.3, run)
-    const reach = (this.stride * duty) / unit / 2
+    // Halve weg en halve draai die het lijf aflegt terwijl een voet staat
+    const half = this.cadence > 1e-3 ? duty / this.cadence / 2 : 0
+    const reach = Math.min(p.speed * half, this.stride * duty * 0.6) / unit
+    const sweep = clamp((p.turn ?? 0) * half, -0.45, 0.45)
 
     const breathe = Math.sin(t * 1.7) * 0.004 * H
     const gallop = Math.sin(ph * TAU + 0.6)
@@ -168,47 +175,90 @@ export class Walker extends Object3D {
 
     this.updateMatrixWorld(true)
     this.inv.copy(this.matrixWorld).invert()
-    for (const leg of LEGS) this.leg(leg, ph, duty, reach, moving, run, crouch, H)
+    this.unsettled = false
+    for (const leg of LEGS) this.leg(leg, ph, step, jump, duty, reach, sweep, run, crouch, H)
   }
 
   private lastTime = -1e9
   private ease = 1
   private joint: Record<string, number> = {}
   private stride = 1
+  private cadence = 0
+  private unsettled = false
+  private feet = Object.fromEntries(LEGS.map((l) => [l, {
+    /** Waar de voet staat, in de ruimte van de wereld om het dier heen. */
+    plant: new Vector3(), from: new Vector3(), swing: false, k: 0, size: 1,
+  }])) as Record<Leg, { plant: Vector3; from: Vector3; swing: boolean; k: number; size: number }>
+  private foot = new Vector3()
+  private land = new Vector3()
+  private local = this.matrixWorld.clone()
+  private parentQ = new Quaternion()
   private phase = Math.random()
   private lastDist = 0
   private inv = this.matrixWorld.clone()
   private a = new Vector3()
 
-  private leg(leg: Leg, ph: number, duty: number, reach: number, moving: number, run: number, crouch: number, H: number) {
+  private leg(leg: Leg, ph: number, step: number, jump: boolean, duty: number, reach: number, sweep: number, run: number, crouch: number, H: number) {
     const front = leg[0] === 'f'
     const r = this.rest
     const A = r[`${leg}_a`], B = r[`${leg}_b`], C = r[`${leg}_c`], D = r[`${leg}_d`]
     // Waar het heup- of schoudergewricht nu zit, in modelruimte
     const hip = this.bones[`${leg}_a`].getWorldPosition(this.a).applyMatrix4(this.inv)
     const u = mod(ph + lerp(WALK[leg], GALLOP[leg], run), 1)
-    let dz: number, up = 0, fold = 0
-    if (u < duty) dz = lerp(reach, -reach, u / duty)
-    else {
-      const k = (u - duty) / (1 - duty)
-      // Begin en eind sluiten aan op de snelheid van de standfase; anders schokt de poot bij het afzetten
-      const m = -Math.min((2 * (1 - duty)) / duty, 1.3) * reach
-      const k2 = k * k, k3 = k2 * k
-      dz = (2 * k3 - 3 * k2 + 1) * -reach + (k3 - 2 * k2 + k) * m + (3 * k2 - 2 * k3) * reach + (k3 - k2) * m
-      const arc = 0.5 - 0.5 * Math.cos(TAU * Math.pow(k, 0.85))
-      up = arc * H * this.gait.lift * lerp(1, 1.9, run)
-      fold = arc
+    const f = this.feet[leg], foot = this.foot, land = this.land
+    // Ruststand van de voet; in galop schuift het zwaartepunt van de baan onder het lijf
+    const nz = D.z + (front ? 0.05 : -0.16) * H * run + (front ? crouch * 0.12 : -crouch * 0.02) * H
+    // Neerkomen gebeurt zo ver vooruit (en ingedraaid) dat de voet halverwege de stand onder het lijf is
+    const ahead = u < duty ? 1 - (2 * u) / duty : 1
+    const c = Math.cos(sweep * ahead), n = Math.sin(sweep * ahead)
+    land.set(D.x * c + nz * n, D.y, nz * c - D.x * n + reach * ahead)
+    this.local.copy(this.matrix).invert()
+    if (jump) {
+      f.swing = u >= duty
+      f.k = f.swing ? (u - duty) / (1 - duty) : 0
+      f.size = 1
+      f.from.set(D.x, D.y, nz - reach)
+      f.plant.copy(land).applyMatrix4(this.matrix)
     }
-    dz *= moving
-    up *= moving
-    fold *= moving
-    // Voetdoel. In galop schuift het zwaartepunt van de baan onder het lijf.
-    let fz = D.z + dz + (front ? 0.05 : -0.16) * H * run + (front ? crouch * 0.12 : -crouch * 0.02) * H
-    let fy = D.y + up
+    if (!f.swing) {
+      foot.copy(f.plant).applyMatrix4(this.local)
+      const off = Math.hypot(foot.x - land.x, foot.z - land.z)
+      if (step > 0 && u >= duty && u - duty < (1 - duty) * 0.7 && off > 0.04 * H) {
+        f.swing = true
+        f.k = 0
+        f.size = Math.sqrt(clamp(off / (0.45 * H), 0.12, 1))
+        f.from.copy(foot)
+      }
+    }
+    let up = 0, fold = 0
+    if (f.swing) {
+      f.k += u >= duty ? ((1 - f.k) * step) / (1 - u + step) : (2 * step) / (1 - duty)
+      if (f.k > 0.995 || (u < duty && f.k > 0.85)) {
+        f.swing = false
+        f.plant.copy(land).applyMatrix4(this.matrix)
+        foot.copy(land)
+      } else {
+        const k = f.k, k2 = k * k, k3 = k2 * k, h = 3 * k2 - 2 * k3
+        // Begin en eind sluiten aan op de snelheid van de standfase; anders schokt de poot bij het afzetten
+        const m = -Math.min((2 * (1 - duty)) / duty, 1.3) * reach
+        foot.lerpVectors(f.from, land, h)
+        foot.z += (2 * k3 - 3 * k2 + k) * m
+        fold = (0.5 - 0.5 * Math.cos(TAU * Math.pow(k, 0.85))) * f.size
+        up = fold * H * this.gait.lift * lerp(1, 1.9, run)
+      }
+    }
+    if (f.swing || Math.hypot(foot.x - D.x, foot.z - nz) > 0.08 * H) this.unsettled = true
+    const dz = foot.z - nz
+    let fz = foot.z
+    let fy = D.y + clamp(foot.y - D.y, -0.1 * H, 0.1 * H) + up
+    // Zijwaarts: de hele poot kantelt vanuit de heup
+    const side = foot.x - hip.x
+    const roll = Math.atan2(side, hip.y - fy) - Math.atan2(D.x - A.x, A.y - D.y)
+    fy = hip.y - (side * Math.sin(roll) + (hip.y - fy) * Math.cos(roll))
     // Middenvoet: rustrichting, extra gebogen in de zwaai en bij afzet
     const restCD = Math.atan2(D.z - C.z, C.y - D.y)
     const swing = front ? -fold * lerp(0.75, 1.15, run) : -fold * lerp(0.35, 0.7, run)
-    const push = -clamp(-dz / Math.max(reach, 1e-3)) * moving * lerp(0.16, 0.38, run)
+    const push = -clamp(-dz / Math.max(reach, 0.15 * H)) * lerp(0.16, 0.38, run)
     const lean = (dz / H) * 0.55
     const phi0 = restCD + swing + push + lean - (front ? crouch * -0.1 : crouch * 0.45)
     const lcd = Math.hypot(D.z - C.z, C.y - D.y)
@@ -239,19 +289,17 @@ export class Walker extends Object3D {
     const th2 = Math.atan2(hip.z + vx - kz, ky - (hip.y + vy))
     const r1 = Math.atan2(B.z - A.z, A.y - B.y), r2 = Math.atan2(C.z - B.z, B.y - C.y)
     // Hoeken in modelruimte omzetten naar draaiing ten opzichte van het bot erboven
-    const parent = this.parentPitch(leg)
     const settle = (k: string, v: number) => (this.joint[leg + k] = lerp(this.joint[leg + k] ?? v, v, this.ease))
     const w1 = settle('a', -(th1 - r1)), w2 = settle('b', -(th2 - r2)), w3 = settle('c', -(phi - restCD))
-    this.bend(`${leg}_a`, w1 - parent)
+    const b = this.bones, parent = this.parentQ.copy(b.hips.quaternion)
+    if (front) parent.multiply(b.spine.quaternion).multiply(b.chest.quaternion)
+    b[`${leg}_a`].quaternion.copy(parent.invert())
+      .multiply(this.q.setFromAxisAngle(this.zAxis, roll)).multiply(this.q.setFromAxisAngle(X, w1))
     this.bend(`${leg}_b`, w2 - w1)
     this.bend(`${leg}_c`, w3 - w2)
     this.bend(`${leg}_d`, -w3 * (1 - fold * 0.5) + fold * 0.5)
   }
 
-  private parentPitch(leg: Leg) {
-    const a = this.angle
-    return leg[0] === 'f' ? a.hips + a.spine + a.chest : a.hips
-  }
 }
 
 /** Loopt soepel naar `max` toe in plaats van abrupt te stoppen. De rusthouding blijft ongemoeid. */

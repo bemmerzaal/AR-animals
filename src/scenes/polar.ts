@@ -153,8 +153,9 @@ export async function polar(): Promise<World> {
   raft.add(sealSpot)
 
   const bearTrack = new Track([
-    { t: 0, p: [-6.6, -5.6] }, { t: 10, p: [-2.9, -5.9] }, { t: 16, p: [-1.9, -3.4] }, { t: 23, p: [-1.95, -3.3] }, { t: 31, p: [-5.2, -2.4] }, { t: 36, p: [-7.0, -3.6] },
-  ], T, { turnSmooth: 1.1 })
+    { t: 0, p: [-6.6, -5.6] }, { t: 3, p: [-6.6, -5.6] }, { t: 7.8, p: [-2.9, -5.9] }, { t: 11.4, p: [-1.9, -3.4] }, { t: 23, p: [-1.9, -3.4] },
+    { t: 27.6, p: [-5.2, -2.4] }, { t: 30.4, p: [-7.0, -3.6] }, { t: 33.6, p: [-6.6, -5.6] },
+  ], T, { turnSmooth: 0.4, pivot: 50 })
   const bearLook = curve([[14, 0], [17, 1], [22, 1], [25, 0]], T)
 
   // De orka's duiken samen op de schots af (golf op t=14), omcirkelen haar en eentje springt (t=29)

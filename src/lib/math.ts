@@ -63,14 +63,15 @@ export interface Sample {
 
 /**
  * Een gesloten route in de tijd. Sleutels geven waar een dier op welk moment is;
- * snelheid en kijkrichting volgen daaruit. Na `period` seconden sluit alles naadloos aan.
+ * snelheid en kijkrichting volgen daaruit. Twee sleutels op dezelfde plek is stilstaan; met
+ * `pivot` (graden per seconde) draait het dier daar aan het eind in de nieuwe looprichting. Na `period` seconden sluit alles naadloos aan.
  */
 export class Track {
   private n: number
   private data: Float32Array
   readonly length: number
 
-  constructor(keys: Key[], readonly period: number, opts: { hz?: number; turnSmooth?: number } = {}) {
+  constructor(keys: Key[], readonly period: number, opts: { hz?: number; turnSmooth?: number; pivot?: number } = {}) {
     const hz = opts.hz ?? 30
     const n = (this.n = Math.round(period * hz))
     const P = keys.map((k) => new Vector3(k.p[0], k.p.length === 3 ? k.p[1] : 0, k.p.length === 3 ? k.p[2] : k.p[1]))
@@ -118,6 +119,26 @@ export class Track {
         }
         yaws[i] = yaw
       }
+    if (opts.pivot) {
+      const still = pos.map((_, i) => dir(i).length() * hz < 0.06)
+      for (let i = 0; i < n; i++) {
+        if (!still[i] || still[mod(i - 1, n)]) continue
+        let len = 0
+        while (len < n && still[(i + len) % n]) len++
+        if (len < hz / 2 || len === n) continue
+        const a = yaws[mod(i - 1, n)], v = dir(i + len)
+        const by = wrapAngle(Math.atan2(v.x, v.z) - a)
+        const span = Math.min(len, Math.ceil((Math.abs(by) / TAU) * (360 / opts.pivot) * 1.5 * hz) + 1)
+        for (let j = 0; j < len; j++) yaws[(i + j) % n] = a + by * smooth(len - span, len, j + 1)
+        // Na het draaien loopt het dier meteen recht de goede kant op
+        let y = a + by
+        for (let j = len; j < len + hz && !still[(i + j) % n]; j++) {
+          const d = dir(i + j)
+          y += wrapAngle(Math.atan2(d.x, d.z) - y)
+          yaws[(i + j) % n] = y
+        }
+      }
+    }
     const w = Math.max(1, Math.round((opts.turnSmooth ?? 0.25) * hz))
     let dist = 0
     for (let i = 0; i < n; i++) {

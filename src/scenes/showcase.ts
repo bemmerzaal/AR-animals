@@ -44,8 +44,8 @@ export async function showcase(id: LandName | SeaName): Promise<World> {
         const a = (i / (n + 1)) * Math.PI * 2
         return { t: (i / (n + 1)) * walk, p: [Math.sin(a) * rr, Math.cos(a) * rr] as [number, number] }
       }),
-      { t: walk, p: [0, rr] }, { t: walk + 7.6, p: [0.02, rr] },
-    ], period, { turnSmooth: 0.8 })
+      { t: walk, p: [0, rr] }, { t: walk + 7.6, p: [0, rr] },
+    ], period, { turnSmooth: 0.4, pivot: 40 })
     update = (t) => {
       const s = track.at(t, sample)
       w.position.set(s.pos.x, 0, s.pos.z)

@@ -41,7 +41,7 @@ function ring(keys: { t: number; a: number; r: number }[]) {
       out.push({ t: k.t + (n.t - k.t) * u, p: polar(k.a + (n.a - k.a) * u, k.r + (n.r - k.r) * u) })
     }
   })
-  return new Track(out, T)
+  return new Track(out, T, { pivot: 60 })
 }
 
 interface Actor {
@@ -157,10 +157,10 @@ export async function savanna(): Promise<World> {
   const crouch = curve([[0, 1], [12.6, 1], [13.6, 0], [44, 0], [47, 1]], T)
   const pant = curve([[0, 0], [25, 0], [27, 0.45], [32, 0.35], [36, 0]], T)
   const hunter = (da: number, dr: number, lag: number) => ring([
-    { t: 0, a: -66 + da, r: 9.4 + dr }, { t: 6, a: -38 + da, r: 9.8 + dr }, { t: 7.6, a: -36 + da, r: 9.7 + dr },
+    { t: 0, a: -66 + da, r: 9.4 + dr }, { t: 6, a: -38 + da, r: 9.8 + dr }, { t: 7.6, a: -38 + da, r: 9.8 + dr },
     { t: 12.8, a: -14 + da * 0.7, r: 9.2 + dr }, { t: 14.6, a: 12 - lag, r: 9 + dr * 0.8 }, { t: 18, a: 122 - lag, r: 9.4 + dr * 0.6 },
     { t: 21.5, a: 240 - lag, r: 9 + dr * 0.6 }, { t: 23.4, a: 298 - lag, r: 8.8 + dr * 0.6 }, { t: 25.4, a: 330 - lag, r: 8.2 + dr },
-    { t: 27, a: 338 - lag, r: 7.9 + dr }, { t: 31, a: 338.6 - lag, r: 7.9 + dr },
+    { t: 27, a: 338 - lag, r: 7.9 + dr }, { t: 31, a: 338 - lag, r: 7.9 + dr },
     // Terug met een echte bocht aan beide kanten
     { t: 32.8, a: 345 - lag, r: 8.3 + dr }, { t: 34.2, a: 347 - lag, r: 9.3 + dr }, { t: 35.4, a: 341 - lag, r: 10.2 + dr },
     { t: 44.6, a: 294.5 + da, r: 10.5 + dr }, { t: 46.2, a: 288.5 + da, r: 10 + dr },
@@ -174,13 +174,14 @@ export async function savanna(): Promise<World> {
       { a: 20, r: 8.6, gap: 0, dr: 0 }, { a: 31, r: 9.9, gap: 17, dr: 1.1 }, { a: 35, r: 8.0, gap: 24, dr: -0.8 }, { a: 44, r: 9.3, gap: 37, dr: 0.4 }, { a: 52, r: 10.6, gap: 46, dr: 1.4 },
     ].map((z, i) => {
       const e = i * 0.12
-      const back = (k: number) => (352 + z.gap * 0.8) * (1 - k) + (359.4 + z.a) * k
+      // Grazen: stilstaan en af en toe een paar passen vooruit
+      const nip = 3.6
       const track = ring([
-        { t: 0.5, a: z.a, r: z.r }, { t: 6 + i, a: z.a + 1.6, r: z.r + 0.04 }, { t: 12.4, a: z.a + 2.2, r: z.r + 0.06 },
+        { t: 0, a: z.a - nip, r: z.r }, { t: 4 + i, a: z.a - nip, r: z.r }, { t: 5.6 + i, a: z.a, r: z.r }, { t: 12.6, a: z.a, r: z.r },
         { t: 14 + e, a: 33 + z.gap * 0.8, r: 9.2 + z.dr }, { t: 18, a: 142 + z.gap, r: 9.4 + z.dr }, { t: 21.5, a: 253 + z.gap, r: 9 + z.dr },
         { t: 23.4, a: 309 + z.gap, r: (i ? 9 : 9.9) + z.dr }, { t: 25.5, a: 352 + z.gap * 0.8, r: (i ? 9.4 : 10.9) + z.dr * 0.8 },
         // Uitlopen in dezelfde richting: ze komen precies uit waar de lus begint
-        { t: 28.5, a: back(0.62), r: 9.4 + z.dr }, { t: 33, a: back(0.88), r: z.r + 0.3 }, { t: 40 + i, a: 359.4 + z.a, r: z.r },
+        { t: 30.4 + i * 0.3, a: 360 + z.a - 2 * nip, r: z.r }, { t: 37 + i * 1.3, a: 360 + z.a - 2 * nip, r: z.r }, { t: 38.6 + i * 1.3, a: 360 + z.a - nip, r: z.r },
       ])
       const eat = curve([[0, 1], [5 + i * 1.3, 1], [6.2 + i * 1.3, 0], [8 + i, 0], [9 + i * 0.3, i === 2 ? 0 : 1], [12.2, i === 2 ? 0 : 1], [12.9, 0], [38 + i, 0], [40.5 + i, 1]], T)
       const alert = curve([[0, 0], [12.4, 0], [13, 1], [16, 0], [27, 0], [29, 1], [36, 1], [38, 0]], T)
@@ -188,22 +189,24 @@ export async function savanna(): Promise<World> {
     }),
     // Olifanten drinken aan de poel
     add('elephant', new Track([
-      { t: 0, p: [3.3, -2.3] }, { t: 9, p: [2.6, -1.9] }, { t: 22, p: [2.55, -1.85] }, { t: 33, p: [2.7, -4.4] }, { t: 42, p: [4.9, -3.6] },
-    ], T, { turnSmooth: 1.6 }), (t) => ({ graze: curve([[8, 0], [11, 1], [20, 1], [23, 0]], T)(t) })),
+      { t: 0, p: [6.2, -4.3] }, { t: 2, p: [6.2, -4.3] }, { t: 4.7, p: [4.5, -2.5] }, { t: 7.4, p: [2.55, -1.9] },
+      { t: 28, p: [2.55, -1.9] }, { t: 30.7, p: [4.2, -3.6] }, { t: 33.2, p: [6.2, -4.3] },
+    ], T, { turnSmooth: 0.4, pivot: 32 }), (t) => ({ graze: curve([[8, 0], [11, 1], [20, 1], [22.5, 0]], T)(t) })),
     add('elephant', new Track([
-      { t: 0, p: [4.7, 0.2] }, { t: 11, p: [3.0, 0.2] }, { t: 25, p: [2.95, 0.2] }, { t: 36, p: [4.4, -1.4] }, { t: 43, p: [5.6, -0.4] },
-    ], T, { turnSmooth: 1.4 }), (t) => ({ graze: curve([[10, 0], [13, 1], [23, 1], [26, 0]], T)(t) }), 0.52),
+      { t: 0, p: [5.6, 1.3] }, { t: 5, p: [5.6, 1.3] }, { t: 9.4, p: [2.3, 1.7] },
+      { t: 31, p: [2.3, 1.7] }, { t: 35.4, p: [5.6, 1.3] },
+    ], T, { turnSmooth: 0.4, pivot: 40 }), (t) => ({ graze: curve([[10, 0], [13, 1], [23, 1], [25.5, 0]], T)(t) }), 0.52),
     add('giraffe', new Track([
-      { t: 0, p: [-11, 2.9] }, { t: 20, p: [-10.95, 3.1] }, { t: 32, p: [-12.3, 0.2] }, { t: 40, p: [-11.4, 0.4] },
-    ], T, { turnSmooth: 1.6 }), (t) => ({ headUp: 0.4, look: Math.sin(t * 0.4) * 0.25 })),
+      { t: 0, p: [-11, 3.2] }, { t: 18, p: [-11, 3.2] }, { t: 23.4, p: [-11.5, -1.7] }, { t: 40, p: [-11.5, -1.7] }, { t: 45.4, p: [-11, 3.2] },
+    ], T, { turnSmooth: 0.4, pivot: 35 }), (t) => ({ headUp: 0.4, look: Math.sin(t * 0.4) * 0.25 })),
     add('lion', new Track([
-      { t: 0, p: [9.7, 11.0] }, { t: 16, p: [5.6, 12.9] }, { t: 23, p: [5.5, 12.95] }, { t: 40, p: [9.9, 10.6] },
-    ], T, { turnSmooth: 1.2 }), (t) => ({ look: Math.sin(t * 0.5) * 0.35 })),
+      { t: 0, p: [9.7, 11.0] }, { t: 9, p: [9.7, 11.0] }, { t: 14.4, p: [5.6, 12.9] }, { t: 33, p: [5.6, 12.9] }, { t: 38.4, p: [9.7, 11.0] },
+    ], T, { turnSmooth: 0.4, pivot: 55 }), (t) => ({ look: Math.sin(t * 0.5) * 0.35 })),
     ...[[-3, -12.6], [-1.4, -13.6], [0.8, -12.8], [-4.6, -14]].map(([x, z], i) =>
       add('gazelle', new Track([
-        { t: 0, p: [x, z] }, { t: 9 + i, p: [x + 0.5, z + 0.2] }, { t: 18.6 + i * 0.1, p: [x + 0.5, z + 0.25] }, { t: 20.6, p: [x + 7.4, z + 1.8 - i * 0.35] },
-        { t: 24, p: [x + 8.6, z + 2.5 - i * 0.3] }, { t: 30, p: [x + 8.7, z + 2.4] }, { t: 42 + i, p: [x + 1, z - 0.15] },
-      ], T), (t) => ({ graze: curve([[0, 1], [7 + i, 1], [8.5 + i, 0], [10 + i, 1], [17.6, 1], [18.2, 0], [43, 0], [45, 1]], T)(t), headUp: curve([[17.5, 0], [18.3, 1], [30, 1], [32, 0]], T)(t), tail: 2.5 }), 0.95 + r() * 0.1)),
+        { t: 0, p: [x, z] }, { t: 5 + i, p: [x, z] }, { t: 6.1 + i, p: [x + 0.5, z + 0.15] }, { t: 18.6 + i * 0.1, p: [x + 0.5, z + 0.15] }, { t: 20.6, p: [x + 7.2, z + 1.9 - i * 0.35] },
+        { t: 22, p: [x + 8.6, z + 2.5 - i * 0.3] }, { t: 29.5 + i * 0.6, p: [x + 8.6, z + 2.5 - i * 0.3] }, { t: 39 + i * 0.6, p: [x, z] },
+      ], T, { pivot: 100 }), (t) => ({ graze: curve([[0, 1], [4 + i, 1], [4.8 + i, 0], [6.2 + i, 0], [7.5 + i, 1], [17.6, 1], [18.2, 0], [43, 0], [45, 1]], T)(t), headUp: curve([[17.5, 0], [18.3, 1], [28, 1], [30, 0]], T)(t), tail: 2.5 }), 0.95 + r() * 0.1)),
   ])
 
   // --- Stof achter de galop ---

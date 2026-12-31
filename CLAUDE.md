@@ -11,6 +11,11 @@ Wildspoor: web-AR met dieren, voor iPhone en Android. three.js + 8th Wall-engine
 
 ## Change log
 
+### 2026-12-31 — Geen glijdende poten meer
+- `src/lib/walker.ts`: elke voet staat vast op een plek in de wereld (`feet[].plant`) tot hij een stap zet; na stoppen of bij draaien stapt het dier bij (`unsettled`)
+- `Track` heeft `pivot` (graden/s): op een stilstand draait het dier aan het eind naar de nieuwe looprichting
+- Routes van landdieren: echt stilstaan (twee sleutels op exact dezelfde plek) of lopen op natuurlijk tempo, nooit kruipen
+
 ### 2026-12-31 — Lopen, zeehond en manta
 - `src/lib/walker.ts`: been- en kniestrekking hebben een zachte grens en de zwaaifase sluit in snelheid aan, zodat de achterpoot niet knikt; draaien op de plek geeft passen (`pivot`)
 - `src/scenes/savanna.ts`: zebra's en leeuwinnen lopen altijd vooruit en komen uit waar de lus begint
