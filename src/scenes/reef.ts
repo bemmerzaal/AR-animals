@@ -223,7 +223,7 @@ export async function reef(): Promise<World> {
   return {
     group, radius: R, bottom: -1.5,
     sun: { dir: new Vector3(0.35, 1, 0.3), color: 0xd6f6ff, intensity: 1.9 },
-    env: { name: 'sky', intensity: 0.5 },
+    env: { name: 'onderwater', intensity: 0.9 },
     sky: { top: new Color(0x2f8fa8), horizon: new Color(0x0f5a76), ground: new Color(0x06263a) },
     camera: { from: [8.5, 5.6, 13.5], to: [0, 3.1, 0] },
     sound: 'reef',

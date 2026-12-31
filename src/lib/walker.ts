@@ -83,8 +83,7 @@ export class Walker extends Object3D {
     }
     this.rootY = this.bones.hips.position.y
     this.add(o)
-    const h = this.rest.fl_a.y
-    this.scale.setScalar(gait.height / (h * 1.08))
+    this.scale.setScalar(gait.height / withers(skin, this.rest.chest.z))
     this.rotation.order = 'YXZ'
   }
 
@@ -130,7 +129,7 @@ export class Walker extends Object3D {
     const breathe = Math.sin(t * 1.7) * 0.004 * H
     const gallop = Math.sin(ph * TAU + 0.6)
     const bob = moving * lerp(Math.sin(ph * TAU * 2) * 0.012, gallop * 0.055, run) * H
-    const drop = crouch * 0.27 * H + run * 0.03 * H
+    const drop = crouch * 0.27 * H - run * 0.02 * H
     this.bones.hips.position.y = this.rootY + bob - drop + breathe
     const pitch = run * g.flex * 0.16 * Math.sin(ph * TAU - 0.9)
     const curl = run * g.flex * 0.34 * Math.sin(ph * TAU + 1.9)
@@ -191,7 +190,7 @@ export class Walker extends Object3D {
     up *= moving
     fold *= moving
     // Voetdoel. In galop schuift het zwaartepunt van de baan onder het lijf.
-    const fz = D.z + dz + (front ? 0.05 : -0.02) * H * run + (front ? crouch * 0.12 : -crouch * 0.02) * H
+    const fz = D.z + dz + (front ? 0.05 : -0.16) * H * run + (front ? crouch * 0.12 : -crouch * 0.02) * H
     const fy = D.y + up
     // Middenvoet: rustrichting, extra gebogen in de zwaai en bij afzet
     const restCD = Math.atan2(D.z - C.z, C.y - D.y)
@@ -235,6 +234,14 @@ export class Walker extends Object3D {
     const a = this.angle
     return leg[0] === 'f' ? a.hips + a.spine + a.chest : a.hips
   }
+}
+
+/** Hoogte van de rug boven de borst: de schouderhoogte in modelmaat. */
+function withers(skin: SkinnedMesh, z: number) {
+  const p = skin.geometry.attributes.position
+  let top = 0
+  for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i) - z) < 0.03 && p.getY(i) > top) top = p.getY(i)
+  return top
 }
 
 /** Zet een Blender-skelet om naar botten zonder eigen rustrotatie. */

@@ -5,7 +5,7 @@ import { Walker, type Gait } from './walker'
 export type LandName = 'lioness' | 'lion' | 'zebra' | 'elephant' | 'giraffe' | 'gazelle' | 'polarbear'
 export type SeaName = 'shark' | 'turtle' | 'dolphin' | 'manta' | 'clownfish' | 'tang' | 'orca' | 'seal'
 
-const cat = { walk: 1.25, run: 3.4, shift: 2.6, neckDrop: 0.75, headDrop: 0.35, flex: 1.5, lift: 0.1 }
+const cat = { walk: 1.25, run: 3.0, shift: 2.6, neckDrop: 0.75, headDrop: 0.35, flex: 1.5, lift: 0.1 }
 
 export const LAND: Record<LandName, Gait> = {
   lioness: { ...cat, height: 1.0 },
@@ -19,7 +19,7 @@ export const LAND: Record<LandName, Gait> = {
 
 export const SEA: Record<SeaName, SwimOpts> = {
   shark: { length: 4.2, stroke: 'side', amp: 0.09 },
-  turtle: { length: 1.25, stroke: 'turtle', amp: 0.55, body: 0.3 },
+  turtle: { length: 1.25, stroke: 'turtle', amp: 0.55, body: 0.2 },
   dolphin: { length: 2.4, stroke: 'dorsal', amp: 0.1 },
   manta: { length: 2.2, stroke: 'ray', amp: 0.3 },
   clownfish: { length: 0.3, stroke: 'side', amp: 0.14 },

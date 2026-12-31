@@ -11,6 +11,11 @@ Wildspoor: web-AR met dieren, voor iPhone en Android. three.js + 8th Wall-engine
 
 ## Change log
 
+### 2026-12-31 — Fotorealistische dieren
+- Vijftien dieren gegenereerd met Tripo 3D via Higgsfield (95 credits), geschikt gemaakt met `tools/rig.py`; alleen `sardine.glb` komt nog uit `tools/sculpt.py`
+- `Walker` schaalt nu op de rughoogte boven de borst, niet op het schoudergewricht
+- Losse dieren en rif gebruiken een eigen lichtverloop (`GRADIENTS` in `src/lib/assets.ts`): een buitenlucht-HDR brandt uit als je er in AR van bovenaf op kijkt
+
 ### 2026-12-31 — Eerste versie
 - Drie werelden (savanne, rif, poolzee), losse dieren, AR met poster of vloer, poster met QR-code
 - WebXR valt af: Safari op iPhone ondersteunt geen AR-sessies, vandaar de 8th Wall-engine

@@ -36,6 +36,11 @@ function mark() {
   for (const b of scenes.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.id === (animal ? 'dieren' : current)))
   for (const b of animals.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.id === current))
   animals.hidden = !animal
+  // Op een telefoon scrollen de keuzes opzij; laat zien wat er gekozen is
+  for (const row of [scenes, animals]) {
+    const on = row.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (on) row.scrollTo({ left: on.offsetLeft - row.offsetLeft - 48 })
+  }
   $('blurb').textContent = scene?.blurb ?? (animal ? `${animal.title}. ${animal.fact}. In AR kun je het dier op ware grootte naast je zetten.` : '')
 }
 

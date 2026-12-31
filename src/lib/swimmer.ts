@@ -23,11 +23,11 @@ const BEND: Record<Stroke, string> = {
     p.x *= 1.0 - uAmp * 0.35 * w * abs(sin(ph + p.z * 2.2 - w * 1.6));`,
   // Schildpad: voorflippers slaan, achterflippers sturen
   turtle: `float side = sign(p.x); float w = abs(p.x);
-    float f = smoothstep(uBody, uBody + 0.26, w) * smoothstep(-0.12, 0.06, p.z);
+    float f = smoothstep(uBody, uBody + 0.26, w) * smoothstep(0.02, 0.14, p.z);
     float b = smoothstep(uBody * 0.45, uBody, w) * (1.0 - smoothstep(-0.34, -0.2, p.z));
     p.y += f * uAmp * 1.5 * (w - uBody) * 2.2 * (sin(ph - w * 2.0) + 0.15);
     p.z += f * uAmp * 1.1 * (w - uBody) * 1.8 * cos(ph - w * 2.0);
-    p.y += b * uAmp * 0.25 * sin(ph * 0.5);`,
+    p.y += b * uAmp * 0.12 * sin(ph * 0.5);`,
   // Zeehond op het ijs: ademt en rekt zich
   rest: `float s = p.z + 0.5; p.y += uAmp * s * s * (0.5 + 0.5 * sin(ph)); p.x += uTurn * s * s * 0.3;`,
 }

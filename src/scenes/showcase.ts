@@ -72,11 +72,11 @@ export async function showcase(id: LandName | SeaName): Promise<World> {
     }
   }
 
-  const c = R * 1.9
+  const c = R * 2.5
   return {
     group, radius: R, bottom: 0,
-    sun: { dir: new Vector3(-0.5, 0.9, 0.55), color: 0xfff2df, intensity: 2.8 },
-    env: { name: 'park', intensity: 0.85 },
+    sun: { dir: new Vector3(-0.5, 0.9, 0.55), color: 0xfff2df, intensity: 2.6 },
+    env: { name: 'studio', intensity: 0.75 },
     sky: { top: new Color(0xc9cdbb), horizon: new Color(0xe9e5d3), ground: new Color(0xb9b69f) },
     camera: { from: [c * 0.9, R * 0.95 + 0.3, c * 1.15], to: [0, size * (land ? 0.42 : 0.4), 0] },
     sound: 'none',

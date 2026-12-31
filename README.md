@@ -37,3 +37,13 @@ npm run build
 ## Publiceren
 
 De workflow `Publiceren` zet de site op GitHub Pages bij elke push naar `main`. Zet daarvoor eenmalig onder Settings > Pages de bron op **GitHub Actions**.
+
+## Dieren
+
+De modellen in `public/animals` zijn gegenereerd met Tripo 3D (via Higgsfield). `tools/rig.py` maakt ze bruikbaar: rechtzetten, lichter maken en een skelet geven. De ruwe bestanden staan niet in deze repository.
+
+```sh
+python3 -I tools/rig.py <map met ruwe glb's> public/animals lion
+```
+
+Alleen de kleine visjes in de grote school komen uit `tools/sculpt.py`. Dat script kan ook alle andere dieren maken, maar overschrijft dan de realistische versies.
