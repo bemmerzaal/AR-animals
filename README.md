@@ -1,0 +1,39 @@
+# Wildspoor
+
+Wilde dieren in augmented reality, gewoon in de browser. Scan de QR-code op de poster en kijk hoe een savannejacht, een koraalrif of de poolzee op je tafel tot leven komt.
+
+## Zo gebruik je het
+
+1. Print `public/poster.pdf`, of zet hem op een scherm.
+2. Scan de QR-code met de camera van je telefoon.
+3. Kies een wereld en tik op **Bekijk in AR**.
+4. Richt op de poster. Geen poster? Tik op de vloer.
+5. Wissel onderin van wereld terwijl alles doorloopt. Knijp om te schalen, draai met twee vingers, sleep om te verplaatsen. De knop met de pijlen zet alles op ware grootte.
+
+## Techniek
+
+| Onderdeel | Keuze | Waarom |
+|---|---|---|
+| 3D | three.js | Draait in elke mobiele browser |
+| AR | 8th Wall-engine | Volgt poster en ruimte in Safari op iPhone. WebXR kan dat daar niet |
+| Bouwen | Vite en TypeScript | Eén statische map, op elke https-host te zetten |
+
+Let op de licentie van de AR-motor (`node_modules/@8thwall/engine-binary/LICENSE`): gratis, maar niet voor een betaald product waarvan de waarde vooral uit de AR-motor komt. De bronvermelding op het startscherm is verplicht.
+
+## Ontwikkelen
+
+```bash
+npm install
+npm run dev                   # op je computer
+npm run dev -- --mode https   # op je telefoon, via hetzelfde wifi-netwerk
+npm run build
+```
+
+- `src/scenes/` bevat de werelden. Elke wereld is één lus, met routes als lijstjes van tijd en plaats.
+- `src/lib/walker.ts` berekent de poten live, passend bij de snelheid. `src/lib/swimmer.ts` doet hetzelfde voor alles wat zwemt.
+- `tools/` maakt texturen, dieren en poster. Ander webadres? Draai `python3 tools/make-poster.py https://jouw-adres/`.
+- `?scene=savanne`, `rif`, `poolzee` of een dier zoals `shark` opent direct die keuze. Handig voor losse QR-codes.
+
+## Publiceren
+
+De workflow `Publiceren` zet de site op GitHub Pages bij elke push naar `main`. Zet daarvoor eenmalig onder Settings > Pages de bron op **GitHub Actions**.

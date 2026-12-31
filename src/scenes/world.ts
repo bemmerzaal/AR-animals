@@ -1,0 +1,23 @@
+import type { Color, Group, Vector3 } from 'three'
+
+/** Een wereld in echte meters. De kijker of de AR-modus bepaalt hoe groot hij getoond wordt. */
+export interface World {
+  group: Group
+  radius: number
+  /** Laagste punt, zodat de wereld precies op tafel staat. */
+  bottom: number
+  sun: { dir: Vector3; color: number; intensity: number }
+  env: { name: string; intensity: number }
+  /** Achtergrond buiten AR. */
+  sky: { top: Color; horizon: Color; ground: Color }
+  camera: { from: [number, number, number]; to: [number, number, number] }
+  sound: 'savanna' | 'reef' | 'polar' | 'none'
+  update(time: number, dt: number): void
+}
+
+export interface SceneInfo {
+  id: string
+  title: string
+  blurb: string
+  load(): Promise<World>
+}
