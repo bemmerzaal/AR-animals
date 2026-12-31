@@ -161,7 +161,9 @@ export async function savanna(): Promise<World> {
     { t: 12.8, a: -14 + da * 0.7, r: 9.2 + dr }, { t: 14.6, a: 12 - lag, r: 9 + dr * 0.8 }, { t: 18, a: 122 - lag, r: 9.4 + dr * 0.6 },
     { t: 21.5, a: 240 - lag, r: 9 + dr * 0.6 }, { t: 23.4, a: 298 - lag, r: 8.8 + dr * 0.6 }, { t: 25.4, a: 330 - lag, r: 8.2 + dr },
     { t: 27, a: 338 - lag, r: 7.9 + dr }, { t: 31, a: 338.6 - lag, r: 7.9 + dr },
-    { t: 34, a: 328 - lag * 0.6 + da * 0.3, r: 8.6 + dr }, { t: 46.5, a: 292 + da, r: 9.3 + dr },
+    // Terug met een echte bocht aan beide kanten
+    { t: 32.8, a: 345 - lag, r: 8.3 + dr }, { t: 34.2, a: 347 - lag, r: 9.3 + dr }, { t: 35.4, a: 341 - lag, r: 10.2 + dr },
+    { t: 44.6, a: 294.5 + da, r: 10.5 + dr }, { t: 46.2, a: 288.5 + da, r: 10 + dr },
   ])
   const hunterPose = (t: number) => ({ crouch: crouch(t), graze: pant(t), tail: 0.7, look: crouch(t) > 0.5 ? 0 : undefined })
   await Promise.all([
@@ -172,11 +174,13 @@ export async function savanna(): Promise<World> {
       { a: 20, r: 8.6, gap: 0, dr: 0 }, { a: 31, r: 9.9, gap: 17, dr: 1.1 }, { a: 35, r: 8.0, gap: 24, dr: -0.8 }, { a: 44, r: 9.3, gap: 37, dr: 0.4 }, { a: 52, r: 10.6, gap: 46, dr: 1.4 },
     ].map((z, i) => {
       const e = i * 0.12
+      const back = (k: number) => (352 + z.gap * 0.8) * (1 - k) + (359.4 + z.a) * k
       const track = ring([
-        { t: 0.5, a: z.a, r: z.r }, { t: 6 + i, a: z.a + 1.6, r: z.r + 0.25 }, { t: 12.4, a: z.a + 2, r: z.r + 0.3 },
+        { t: 0.5, a: z.a, r: z.r }, { t: 6 + i, a: z.a + 1.6, r: z.r + 0.04 }, { t: 12.4, a: z.a + 2.2, r: z.r + 0.06 },
         { t: 14 + e, a: 33 + z.gap * 0.8, r: 9.2 + z.dr }, { t: 18, a: 142 + z.gap, r: 9.4 + z.dr }, { t: 21.5, a: 253 + z.gap, r: 9 + z.dr },
         { t: 23.4, a: 309 + z.gap, r: (i ? 9 : 9.9) + z.dr }, { t: 25.5, a: 352 + z.gap * 0.8, r: (i ? 9.4 : 10.9) + z.dr * 0.8 },
-        { t: 28.5, a: 372 + z.a - 14 + z.gap * 0.2, r: 9.6 + z.dr }, { t: 33, a: 378 + z.a - 12, r: z.r + 0.4 }, { t: 40 + i, a: 360 + z.a - 0.5, r: z.r },
+        // Uitlopen in dezelfde richting: ze komen precies uit waar de lus begint
+        { t: 28.5, a: back(0.62), r: 9.4 + z.dr }, { t: 33, a: back(0.88), r: z.r + 0.3 }, { t: 40 + i, a: 359.4 + z.a, r: z.r },
       ])
       const eat = curve([[0, 1], [5 + i * 1.3, 1], [6.2 + i * 1.3, 0], [8 + i, 0], [9 + i * 0.3, i === 2 ? 0 : 1], [12.2, i === 2 ? 0 : 1], [12.9, 0], [38 + i, 0], [40.5 + i, 1]], T)
       const alert = curve([[0, 0], [12.4, 0], [13, 1], [16, 0], [27, 0], [29, 1], [36, 1], [38, 0]], T)

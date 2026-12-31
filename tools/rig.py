@@ -62,9 +62,9 @@ SEA = {
     'shark': dict(front=X, pitch=14, straight=3, faces=14000),
     'orca': dict(front=-Z, faces=12000),
     'dolphin': dict(front=Z, faces=12000),
-    'manta': dict(front=(-.59, .81, 0), up=(.81, .59, 0), faces=12000),
+    'manta': dict(front=(-.59, .81, 0), up=(.81, .59, 0), faces=12000, whip=True),
     'turtle': dict(front=X, faces=14000),
-    'seal': dict(front=Y, up=-X, faces=12000, raise_head=(.20, .42, 85), base=True),
+    'seal': dict(front=X, faces=14000, base=True),
 }
 
 PARENT = {'spine': 'hips', 'chest': 'spine', 'neck1': 'chest', 'neck2': 'neck1', 'head': 'neck2', 'ear_l': 'head', 'ear_r': 'head',
@@ -162,6 +162,27 @@ def arc(v, a, b, deg, y0):
     out[k, 1] = (y0 + r - d * np.cos(phi) + rest * np.sin(phi))[k]
     out[k, 2] = (a + d * np.sin(phi) + rest * np.cos(phi))[k]
     return out
+
+
+def whip_tail(v):
+    """De ruwe manta heeft een hoge kiel als staart; een echte manta heeft een dunne zweep."""
+    v = v.copy()
+    x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
+    near = (x > .03) & (x < .07)
+    zs = np.linspace(.06, -.15, 12)
+    top = [y[near & (np.abs(z - q) < .02)].max() for q in zs]
+    surface = np.interp(z, zs[::-1], top[::-1])
+    keel = (x < .024) & (z < .06) & (y > surface)
+    y[keel] = surface[keel] + (y[keel] - surface[keel]) * .06
+    tail = (x < .024) & (z < -.13)
+    # de platte kiel ligt nu op y -.0115 tot -.006; het vinnetje eronder valt samen met de onderrand
+    lo, hi = -.0115, -.006
+    t = np.clip((-.13 - z) / .37, 0, 1)
+    line = -.028 + .03 * t ** 2
+    flat = line + (np.clip((y - lo) / (hi - lo), 0, 1) * 2 - 1) * (.012 * (1 - t) ** 1.5 + .0035)
+    k = smooth(.13, .19, -z)
+    y[tail] = (y * (1 - k) + flat * k)[tail]
+    return v
 
 
 def decimate(o, faces):
@@ -471,10 +492,6 @@ def main(src, dst, names):
             v = rot_x(v, s['pitch'])
         lo, hi = v.min(0), v.max(0)
         v = (v - (lo + hi) / 2) / (hi[2] - lo[2])
-        if 'raise_head' in s:
-            a, b, deg = s['raise_head']
-            y = np.median(v[np.abs(v[:, 2] - a) < .1, 1]) + .05
-            v = arc(v, a, b, deg, y)
         if 'straight' in s:
             zs = np.linspace(-.46, .46, 40)
             mid = []
@@ -486,6 +503,8 @@ def main(src, dst, names):
             v[:, 0] -= np.polyval(np.polyfit(zs, mid, s['straight']), v[:, 2])
         lo, hi = v.min(0), v.max(0)
         v = (v - (lo + hi) / 2) / (hi[2] - lo[2])
+        if s.get('whip'):
+            v = whip_tail(v)
         if s.get('base'):
             v[:, 1] -= v[:, 1].min()
         set_v(o, v)

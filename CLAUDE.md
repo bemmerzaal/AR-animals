@@ -11,6 +11,11 @@ Wildspoor: web-AR met dieren, voor iPhone en Android. three.js + 8th Wall-engine
 
 ## Change log
 
+### 2026-12-31 — Lopen, zeehond en manta
+- `src/lib/walker.ts`: been- en kniestrekking hebben een zachte grens en de zwaaifase sluit in snelheid aan, zodat de achterpoot niet knikt; draaien op de plek geeft passen (`pivot`)
+- `src/scenes/savanna.ts`: zebra's en leeuwinnen lopen altijd vooruit en komen uit waar de lus begint
+- Nieuwe zeehond (Tripo 3D); de manta is het oude model, met de kiel in `tools/rig.py` (`whip_tail`) platgemaakt tot een zweepstaart
+
 ### 2026-12-31 — Fotorealistische dieren
 - Vijftien dieren gegenereerd met Tripo 3D via Higgsfield (95 credits), geschikt gemaakt met `tools/rig.py`; alleen `sardine.glb` komt nog uit `tools/sculpt.py`
 - `Walker` schaalt nu op de rughoogte boven de borst, niet op het schoudergewricht

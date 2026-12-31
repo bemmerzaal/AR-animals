@@ -112,16 +112,24 @@ export class Walker extends Object3D {
     const H = this.rest.fl_a.y
     const unit = this.scale.y
     const t = time + this.seed
-    const moving = smooth(0.04, 0.35, p.speed)
+    // Draaien op de plek kost ook pasjes, anders schuiven de poten over de grond
+    const pivot = Math.max(0, Math.abs(p.turn ?? 0) * 0.42 * g.height - p.speed)
+    const speed = p.speed + pivot
+    const moving = smooth(0.04, 0.35, speed)
     const run = smooth(g.shift * 0.7, g.shift * 1.25, p.speed)
     const crouch = p.crouch ?? 0
     const graze = p.graze ?? 0
     // Paslengte in modelmaat; bij slenteren korter
-    const strideM = lerp(g.walk * lerp(0.55, 1, smooth(0, g.shift * 0.4, p.speed)), g.run, run) * g.height
+    const strideM = lerp(g.walk * lerp(0.55, 1, smooth(0, g.shift * 0.4, speed)), g.run, run) * g.height
     this.stride += ((strideM - this.stride) * 0.15) || 0
-    const advance = p.dist - this.lastDist
+    const dt = time - this.lastTime
+    this.lastTime = time
+    const jump = dt < 0 || dt > 0.5
+    const advance = p.dist - this.lastDist + (jump ? 0 : pivot * dt)
     this.lastDist = p.dist
     if (Math.abs(advance) < 5) this.phase += advance / Math.max(0.05, this.stride)
+    // Een bijna gestrekt gewricht slaat snel om; 1,5% van een pas uitsmeren haalt de schok eruit
+    this.ease = jump ? 1 : 1 - Math.exp(-Math.abs(advance) / (0.015 * Math.max(0.05, this.stride)) - dt * 20)
     const ph = this.phase
     const duty = lerp(0.64, 0.3, run)
     const reach = (this.stride * duty) / unit / 2
@@ -129,7 +137,7 @@ export class Walker extends Object3D {
     const breathe = Math.sin(t * 1.7) * 0.004 * H
     const gallop = Math.sin(ph * TAU + 0.6)
     const bob = moving * lerp(Math.sin(ph * TAU * 2) * 0.012, gallop * 0.055, run) * H
-    const drop = crouch * 0.27 * H - run * 0.02 * H
+    const drop = (crouch * 0.27 + moving * lerp(0.035, 0.01, run)) * H
     this.bones.hips.position.y = this.rootY + bob - drop + breathe
     const pitch = run * g.flex * 0.16 * Math.sin(ph * TAU - 0.9)
     const curl = run * g.flex * 0.34 * Math.sin(ph * TAU + 1.9)
@@ -163,6 +171,9 @@ export class Walker extends Object3D {
     for (const leg of LEGS) this.leg(leg, ph, duty, reach, moving, run, crouch, H)
   }
 
+  private lastTime = -1e9
+  private ease = 1
+  private joint: Record<string, number> = {}
   private stride = 1
   private phase = Math.random()
   private lastDist = 0
@@ -180,9 +191,11 @@ export class Walker extends Object3D {
     if (u < duty) dz = lerp(reach, -reach, u / duty)
     else {
       const k = (u - duty) / (1 - duty)
-      const e = k * k * (3 - 2 * k)
-      dz = lerp(-reach, reach, e)
-      const arc = Math.sin(Math.PI * Math.pow(k, 0.8))
+      // Begin en eind sluiten aan op de snelheid van de standfase; anders schokt de poot bij het afzetten
+      const m = -Math.min((2 * (1 - duty)) / duty, 1.3) * reach
+      const k2 = k * k, k3 = k2 * k
+      dz = (2 * k3 - 3 * k2 + 1) * -reach + (k3 - 2 * k2 + k) * m + (3 * k2 - 2 * k3) * reach + (k3 - k2) * m
+      const arc = 0.5 - 0.5 * Math.cos(TAU * Math.pow(k, 0.85))
       up = arc * H * this.gait.lift * lerp(1, 1.9, run)
       fold = arc
     }
@@ -190,29 +203,33 @@ export class Walker extends Object3D {
     up *= moving
     fold *= moving
     // Voetdoel. In galop schuift het zwaartepunt van de baan onder het lijf.
-    const fz = D.z + dz + (front ? 0.05 : -0.16) * H * run + (front ? crouch * 0.12 : -crouch * 0.02) * H
-    const fy = D.y + up
+    let fz = D.z + dz + (front ? 0.05 : -0.16) * H * run + (front ? crouch * 0.12 : -crouch * 0.02) * H
+    let fy = D.y + up
     // Middenvoet: rustrichting, extra gebogen in de zwaai en bij afzet
     const restCD = Math.atan2(D.z - C.z, C.y - D.y)
     const swing = front ? -fold * lerp(0.75, 1.15, run) : -fold * lerp(0.35, 0.7, run)
     const push = -clamp(-dz / Math.max(reach, 1e-3)) * moving * lerp(0.16, 0.38, run)
     const lean = (dz / H) * 0.55
-    let phi = restCD + swing + push + lean - (front ? crouch * -0.1 : crouch * 0.45)
+    const phi0 = restCD + swing + push + lean - (front ? crouch * -0.1 : crouch * 0.45)
     const lcd = Math.hypot(D.z - C.z, C.y - D.y)
-    let cz = fz - Math.sin(phi) * lcd, cy = fy + Math.cos(phi) * lcd
-    // Twee-bots-IK voor boven- en onderbeen
     const l1 = Math.hypot(B.z - A.z, B.y - A.y), l2 = Math.hypot(C.z - B.z, C.y - B.y)
-    let vx = cz - hip.z, vy = cy - hip.y
-    let d = Math.hypot(vx, vy)
-    const max = (l1 + l2) * 0.997, min = Math.abs(l1 - l2) * 1.05 + 1e-3
-    if (d > max) {
-      vx *= max / d
-      vy *= max / d
-      d = max
-      cz = hip.z + vx
-      cy = hip.y + vy
-      phi = Math.atan2(fz - cz, Math.max(1e-3, cy - fy))
-    } else if (d < min) d = min
+    const span = l1 + l2, limit = front ? 0.996 : 0.965
+    // 1. De voet blijft binnen bereik van de hele poot
+    let hz = hip.z - fz, hy = hip.y - fy
+    const D0 = Math.hypot(hz, hy)
+    const D1 = soft(D0, Math.hypot(D.z - A.z, A.y - D.y), (span + lcd) * (front ? 0.995 : 0.985))
+    fz = hip.z - (hz *= D1 / D0)
+    fy = hip.y - (hy *= D1 / D0)
+    // 2. Knie of elleboog strekt nooit helemaal: de hak komt omhoog en vangt de rest op
+    let cz = fz - Math.sin(phi0) * lcd, cy = fy + Math.cos(phi0) * lcd
+    const d0 = Math.hypot(cz - hip.z, cy - hip.y)
+    const d = Math.max(soft(d0, Math.hypot(C.z - A.z, A.y - C.y), span * limit), Math.abs(l1 - l2) * 1.05 + 1e-3)
+    const toHip = Math.atan2(-hz, hy)
+    const beta = Math.acos(clamp((lcd * lcd + D1 * D1 - d * d) / (2 * lcd * D1), -1, 1))
+    const phi = d < d0 - 1e-6 ? toHip + (Math.sin(phi0 - toHip) < 0 ? -beta : beta) : phi0
+    cz = fz - Math.sin(phi) * lcd
+    cy = fy + Math.cos(phi) * lcd
+    const vx = cz - hip.z, vy = cy - hip.y
     const base = Math.atan2(vx, -vy)
     const cos1 = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
     // Knie wijst naar voren, elleboog naar achteren
@@ -223,7 +240,8 @@ export class Walker extends Object3D {
     const r1 = Math.atan2(B.z - A.z, A.y - B.y), r2 = Math.atan2(C.z - B.z, B.y - C.y)
     // Hoeken in modelruimte omzetten naar draaiing ten opzichte van het bot erboven
     const parent = this.parentPitch(leg)
-    const w1 = -(th1 - r1), w2 = -(th2 - r2), w3 = -(phi - restCD)
+    const settle = (k: string, v: number) => (this.joint[leg + k] = lerp(this.joint[leg + k] ?? v, v, this.ease))
+    const w1 = settle('a', -(th1 - r1)), w2 = settle('b', -(th2 - r2)), w3 = settle('c', -(phi - restCD))
     this.bend(`${leg}_a`, w1 - parent)
     this.bend(`${leg}_b`, w2 - w1)
     this.bend(`${leg}_c`, w3 - w2)
@@ -234,6 +252,13 @@ export class Walker extends Object3D {
     const a = this.angle
     return leg[0] === 'f' ? a.hips + a.spine + a.chest : a.hips
   }
+}
+
+/** Loopt soepel naar `max` toe in plaats van abrupt te stoppen. De rusthouding blijft ongemoeid. */
+function soft(d: number, rest: number, max: number) {
+  max = Math.max(max, rest * 1.004)
+  const from = Math.min(Math.max(max * 0.86, rest), max * 0.996)
+  return d <= from ? d : from + (max - from) * (1 - Math.exp(-(d - from) / (max - from)))
 }
 
 /** Hoogte van de rug boven de borst: de schouderhoogte in modelmaat. */
