@@ -45,6 +45,9 @@ a { color: inherit; text-underline-offset: 3px; }
 .tools svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tools span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tools [aria-pressed='true'] { background: var(--ink); color: var(--bone); }
+.tools [data-paused] { background: var(--ink); color: var(--bone); }
+#pause .bars { stroke-width: 2.6; }
+#pause:not([data-paused]) .play, #pause[data-paused] .bars { display: none; }
 #sound[aria-pressed='false'] .waves { opacity: 0.25; }
 body:not([data-mode='ar']) .ar-only { display: none; }
 

@@ -11,6 +11,10 @@ Wildspoor: web-AR met dieren, voor iPhone en Android. three.js + 8th Wall-engine
 
 ## Change log
 
+### 2026-12-31 — Pauzeknop in AR
+- `#pause` zet `Stage.paused`: scènetijd en `clock` staan stil, tracking, slepen en schalen niet. `Ambience.pause` bevriest het geluid mee
+- Een andere wereld, opnieuw plaatsen of AR stoppen speelt weer af
+
 ### 2026-12-31 — Laadscherm en kortere laadtijd
 - `#loader` staat met stijl en al in `index.html`, zodat hij er is vóór het script; `src/loading.ts` stuurt hem aan (vol scherm bij de start, daarna een kaartje)
 - Voortgang is echt: `track()` in `src/lib/progress.ts` telt bytes tegen de groottes uit `vite.config.ts` (`__SIZES__`). Haal nieuwe bestanden dus via `model`, `tex` of `track` op

@@ -16,13 +16,14 @@ export class Ambience {
   private last = 0
   private bedAt = 0
   on = false
+  private paused = false
 
   /** @param clock tijd van de wereld die nu speelt, zodat beeld en geluid gelijk lopen */
   constructor(private clock: () => number) {
     setInterval(() => this.tick(), 60)
     // iOS onderbreekt het geluid bij een telefoontje of als de camera start
     const wake = () => {
-      if (this.on && !document.hidden && this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
+      if (this.on && !this.paused && !document.hidden && this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
     }
     document.addEventListener('pointerup', wake)
     document.addEventListener('visibilitychange', () => (document.hidden ? void this.ctx?.suspend() : wake()))
@@ -38,9 +39,17 @@ export class Ambience {
         this.master = this.ctx.createDynamicsCompressor()
         this.master.connect(this.ctx.destination)
       }
-      void this.ctx.resume()
+      if (!this.paused) void this.ctx.resume()
       if (this.scape) this.play(this.scape)
     } else this.silence()
+  }
+
+  /** Bevriest ook geluiden die al klinken; ze gaan verder waar ze waren. */
+  pause(on: boolean) {
+    if (on === this.paused) return
+    this.paused = on
+    if (on) void this.ctx?.suspend()
+    else if (this.on && !document.hidden) void this.ctx?.resume()
   }
 
   play(scape: Soundscape) {

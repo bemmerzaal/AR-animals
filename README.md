@@ -8,7 +8,7 @@ Wilde dieren in augmented reality, gewoon in de browser. Scan de QR-code op de p
 2. Scan de QR-code met de camera van je telefoon.
 3. Kies een wereld en tik op **Bekijk in AR**.
 4. Richt op de poster. Geen poster? Tik op de vloer.
-5. Wissel onderin van wereld terwijl alles doorloopt. Stel de grootte in met de schuif (of knijp), draai met twee vingers, sleep om te verplaatsen. De knop met de pijlen zet alles op ware grootte.
+5. Wissel onderin van wereld terwijl alles doorloopt. Stel de grootte in met de schuif (of knijp), draai met twee vingers, sleep om te verplaatsen. De pauzeknop zet alles stil, zodat je er rustig omheen kunt lopen. De knop met de pijlen zet alles op ware grootte.
 
 ## Techniek
 

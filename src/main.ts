@@ -61,6 +61,7 @@ async function choose(id: string) {
   const busy = [...scenes.children].find((b) => b.getAttribute('aria-pressed') === 'true')
   busy?.setAttribute('aria-busy', 'true')
   const wait = build(id)
+  setPaused(false)
   try {
     // Een hele wereld op ware grootte is 30 meter breed; levensgroot is voor losse dieren
     if (ar?.lifeSize && !ANIMALS.some((a) => a.id === id)) {
@@ -92,13 +93,27 @@ function say(text: string, ms = 0) {
   if (ms) hideAt = window.setTimeout(() => (h.hidden = true), ms)
 }
 
+// --- Pauze ---
+/** Alleen het verhaal staat stil. De AR-motor volgt je gewoon, zodat je om de dieren heen kunt lopen. */
+function setPaused(on: boolean) {
+  if (ar?.stage) ar.stage.paused = on
+  sound.pause(on)
+  const b = $('pause')
+  if (on) b.dataset.paused = ''
+  else delete b.dataset.paused
+  b.querySelector('span')!.textContent = on ? 'Speel af' : 'Pauzeer'
+}
+
 let arWait: ReturnType<typeof loading> | undefined
 function status(s: ArStatus, detail?: string) {
   if (s === 'bouwen') arWait = build(current)
   if (s === 'gebouwd' || s === 'fout') arWait?.end()
   if (s === 'camera') say('Geef toegang tot je camera.')
   if (s === 'zoeken') say('Richt op de poster. Geen poster? Tik op de vloer.')
-  $('sizer').hidden = s !== 'geplaatst'
+  if (s !== 'bouwen' && s !== 'gebouwd') {
+    $('sizer').hidden = $('pause').hidden = s !== 'geplaatst'
+    if (s !== 'geplaatst') setPaused(false)
+  }
   if (s === 'geplaatst') say('Sleep om te verplaatsen, draai met twee vingers. De grootte stel je onderin in.', 5500)
   if (s === 'fout') {
     setClean(false)
@@ -186,12 +201,13 @@ async function startAr() {
 
 function stopAr() {
   arWait?.end()
+  setPaused(false)
   ar?.stop()
   ar = undefined
   $('ar')?.remove()
   body.dataset.mode = 'home'
   setClean(false)
-  $('sizer').hidden = true
+  $('sizer').hidden = $('pause').hidden = true
   showSize(1)
   say('')
   viewer.start()
@@ -203,6 +219,11 @@ $('close').addEventListener('click', stopAr)
 $('again').addEventListener('click', () => {
   ar?.reset()
   $('life').setAttribute('aria-pressed', 'false')
+})
+$('pause').addEventListener('click', () => {
+  const on = !ar?.stage?.paused
+  setPaused(on)
+  say(on ? 'Alles staat stil. Loop er gerust omheen.' : '', 3000)
 })
 $('life').addEventListener('click', (e) => {
   if (!ar) return

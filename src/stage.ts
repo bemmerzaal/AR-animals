@@ -13,6 +13,8 @@ export class Stage {
   readonly anchor = new Group()
   current?: World
   time = 0
+  /** Alles staat stil: dieren, water, wind en weer. Plaats en grootte blijven gewoon werken. */
+  paused = false
   private wanted = ''
   private sun = new DirectionalLight()
   private catcher = new Mesh(new CircleGeometry(1, 48).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.34 }))
@@ -93,13 +95,14 @@ export class Stage {
     const w = this.current
     if (!w) return
     dt = Math.min(dt, 0.05)
-    this.time += dt
-    clock.value += dt
     this.grow = Math.min(1, this.grow + dt * 2.6)
     const e = 1 - (1 - this.grow) ** 3
     const s = this.size * (0.86 + 0.14 * e)
     this.anchor.scale.setScalar(s)
     water.scale.value = s
+    if (this.paused) return
+    this.time += dt
+    clock.value += dt
     w.group.userData.viewHeight = this.renderer.domElement.height
     w.update(this.time, dt)
     this.sun.intensity = w.sun.intensity * (w.mood?.sun ?? 1)
