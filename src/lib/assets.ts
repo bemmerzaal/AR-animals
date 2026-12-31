@@ -6,6 +6,7 @@ import {
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { track } from './progress'
 
 export const manager = new LoadingManager()
 const textures = new TextureLoader(manager)
@@ -17,7 +18,10 @@ export function tex(name: string, repeat = 1, color = true): Texture {
   const key = `${name}|${repeat}`
   let t = texCache.get(key)
   if (!t) {
-    t = textures.load(`${base}tex/${name}.webp`)
+    const path = `tex/${name}.webp`
+    let made!: Texture
+    void track(path, () => new Promise<void>((ok) => (made = textures.load(`${base}${path}`, () => ok(), undefined, () => ok()))))
+    t = made
     t.wrapS = t.wrapT = RepeatWrapping
     t.repeat.set(repeat, repeat)
     t.anisotropy = 4
@@ -31,7 +35,8 @@ const modelCache = new Map<string, Promise<GLTF>>()
 export function model(name: string) {
   let p = modelCache.get(name)
   if (!p) {
-    p = gltf.loadAsync(`${base}animals/${name}.glb`)
+    const path = `animals/${name}.glb`
+    p = track(path, (seen) => gltf.loadAsync(`${base}${path}`, (e) => seen(e.loaded)))
     modelCache.set(name, p)
     p.catch(() => modelCache.delete(name))
   }
@@ -70,7 +75,7 @@ export function hdr(name: keyof typeof hdrs | string) {
   let p = hdrCache.get(name)
   if (!p && GRADIENTS[name]) hdrCache.set(name, (p = Promise.resolve(gradient(GRADIENTS[name]))))
   if (!p) {
-    p = hdrs[name]().then(async (m) => {
+    p = track(`hdr/${name}`, () => hdrs[name]()).then(async (m) => {
       const t = await new EXRLoader().loadAsync(m.default)
       t.mapping = EquirectangularReflectionMapping
       return t

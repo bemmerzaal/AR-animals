@@ -46,7 +46,13 @@ def normal(h, strength):
 
 
 def save(name, a, q=86):
-    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f'{OUT}/{name}.webp', quality=q, method=6)
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    if name.endswith('_n'):
+        # Reliëf is voor webp duur ruis; iets kleiner scheelt meer dan de helft in laadtijd
+        q = 60
+        if im.width > 768:
+            im = im.resize((768, 768), Image.LANCZOS)
+    im.save(f'{OUT}/{name}.webp', quality=q, method=6)
 
 
 def pebbles(count, rmin, rmax):

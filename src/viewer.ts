@@ -42,7 +42,7 @@ export class Viewer {
     const dome = new Mesh(new SphereGeometry(200, 32, 24), this.sky)
     dome.renderOrder = -10
     this.scene.add(dome)
-    this.stage = new Stage(this.renderer, this.scene, (w) => this.frame(w))
+    this.stage = new Stage(this.renderer, this.scene, this.camera, (w) => this.frame(w))
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(canvas)
     this.resize()

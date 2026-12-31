@@ -3,7 +3,7 @@ import {
   Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Points, PointsMaterial, ShaderMaterial, Vector3,
 } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { tex } from '../lib/assets'
+import { model, tex } from '../lib/assets'
 import { clamp, fbm2, loop, rng, smooth, TAU, type Sample } from '../lib/math'
 import {
   anemone, brainCoral, branchCoral, caustics, clock, ground, kelp, patch, rock, scatter, sponge, sway, tableCoral, underwater, vec2,
@@ -83,6 +83,8 @@ export async function reef(): Promise<World> {
   }
   type Swim = { s: Swimmer; at: (t: number, o?: Sample) => Sample; beat: (v: number) => number; amp?: (v: number) => number }
   const swims: Swim[] = []
+  // De scholen komen pas na de grote dieren; alvast ophalen scheelt een wachtrij
+  for (const n of ['sardine', 'tang', 'clownfish']) void model(n).catch(() => {})
   const bait = new Vector3(2.6, 4.5, -0.6)
   const [shark, turtle, manta, manta2, d1, d2] = await Promise.all([
     swimmer('shark', fin), swimmer('turtle', fin), swimmer('manta', fin), swimmer('manta', fin, { length: 1.5 }),

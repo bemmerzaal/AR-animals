@@ -81,11 +81,23 @@ body:not([data-mode='ar']) .ar-only { display: none; }
 [data-mode='ar'] .animals button { background: var(--bone); border-radius: var(--r1); }
 
 .clean-tip { display: none; }
-[data-clean] :is(.brand, .hint, .tools, .panel) { display: none !important; }
+[data-clean] :is(.loader, .brand, .hint, .tools, .panel) { display: none !important; }
 [data-clean='tip'] .clean-tip {
   display: block; position: fixed; z-index: 2; left: var(--edge); right: var(--edge); bottom: calc(var(--s5) + env(safe-area-inset-bottom)); margin-inline: auto; width: fit-content;
   background: var(--bone); padding: var(--s3) var(--s4); border-radius: var(--r2); line-height: 1.35; pointer-events: none;
 }
+
+[data-mode='ar'] .loader:not([data-state='full']) { top: 46%; }
+/* Na de eerste keer laden is het laadscherm een kaartje midden in beeld (de basis staat in index.html) */
+.loader:not([data-state='full']) {
+  --lit: var(--ink); --text: var(--ink);
+  inset: 34% auto auto 50%; translate: -50% -50%; grid-template-columns: 56px auto; place-content: normal; align-items: center; justify-items: start; gap: var(--s4);
+  width: max-content; max-width: calc(100vw - 2 * var(--edge)); padding: var(--s3) var(--s5) var(--s3) var(--s4); border-radius: var(--r2); background: var(--bone); text-align: left; pointer-events: none;
+}
+.loader:not([data-state='full']) i { width: 56px; }
+.loader:not([data-state='full']) svg { stroke-width: 3.5; }
+.loader:not([data-state='full']) path:nth-child(even) { display: none; }
+.loader:not([data-state='full']) b { font-size: 1rem; }
 
 @media (min-width: 800px) {
   .brand { top: var(--s6); left: var(--s6); }

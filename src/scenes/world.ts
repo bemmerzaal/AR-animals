@@ -30,4 +30,6 @@ export interface SceneInfo {
   title: string
   blurb: string
   load(): Promise<World>
+  /** Lucht die apart binnenkomt. */
+  hdr?: string
 }

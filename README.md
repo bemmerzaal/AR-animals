@@ -45,6 +45,7 @@ De modellen in `public/animals` zijn gegenereerd met Tripo 3D (via Higgsfield). 
 
 ```sh
 python3 -I tools/rig.py <map met ruwe glb's> public/animals lion
+node tools/pack.mjs public/animals/*.glb   # halveert de bestanden
 ```
 
 De geluiden in `public/sound` zijn eenmalig gemaakt met ElevenLabs via `tools/sounds.py` (sleutel in `ELEVENLABS_API_KEY`, nooit in de repository). Ze komen van een gratis abonnement: niet voor commercieel gebruik, en met vermelding van elevenlabs.io in de paginatitel.

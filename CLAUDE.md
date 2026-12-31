@@ -11,6 +11,12 @@ Wildspoor: web-AR met dieren, voor iPhone en Android. three.js + 8th Wall-engine
 
 ## Change log
 
+### 2026-12-31 — Laadscherm en kortere laadtijd
+- `#loader` staat met stijl en al in `index.html`, zodat hij er is vóór het script; `src/loading.ts` stuurt hem aan (vol scherm bij de start, daarna een kaartje)
+- Voortgang is echt: `track()` in `src/lib/progress.ts` telt bytes tegen de groottes uit `vite.config.ts` (`__SIZES__`). Haal nieuwe bestanden dus via `model`, `tex` of `track` op
+- `Stage.show` wacht op plaatjes en `compileAsync` voordat de wereld verschijnt
+- Draai na `tools/rig.py` altijd `node tools/pack.mjs public/animals/*.glb`: halveert de modellen
+
 ### 2026-12-31 — Dieren in jungle en winterbos
 - Tijger, gorilla, ara, wolf, rendier en vos (Tripo 3D, 30 credits) via `tools/rig.py`; `unbend` rolt een opzij gedraaide nek recht, dus een gedraaide kop is geen reden om opnieuw te genereren
 - Eén lus per wereld is even lang als de bui (`T`): de tijger brult tijdens het onweer, de wolven naderen in de sneeuwstorm en jagen zodra die gaat liggen

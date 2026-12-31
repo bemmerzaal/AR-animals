@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { track } from './lib/progress'
 import { Stage } from './stage'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -9,9 +10,19 @@ declare global {
 const base = import.meta.env.BASE_URL
 let engine: Promise<any> | undefined
 
+async function pull(url: string, seen: (bytes: number) => void) {
+  const r = (await fetch(url)).body!.getReader()
+  for (let n = 0; ; ) {
+    const { done, value } = await r.read()
+    if (done) return
+    seen((n += value.length))
+  }
+}
+
 /** De AR-motor is groot, dus die laden we pas als iemand AR kiest. */
 export function loadEngine() {
-  engine ??= new Promise((ok, fail) => {
+  // Eerst zelf ophalen, want een script-tag vertelt niet hoe ver hij is; daarna komt hij uit de cache
+  engine ??= Promise.all(['xr/xr.js', 'xr/xr-slam.js'].map((f) => track(f, (seen) => pull(base + f, seen)).catch(() => {}))).then(() => new Promise((ok, fail) => {
     // De motor verwacht three.js op window. Namespace-objecten zijn bevroren, vandaar de kopie.
     window.THREE = { ...THREE }
     const s = document.createElement('script')
@@ -24,11 +35,11 @@ export function loadEngine() {
     }
     window.addEventListener('xrloaded', () => ok(window.XR8), { once: true })
     document.head.append(s)
-  })
+  }))
   return engine
 }
 
-export type ArStatus = 'camera' | 'zoeken' | 'geplaatst' | 'fout'
+export type ArStatus = 'camera' | 'bouwen' | 'gebouwd' | 'zoeken' | 'geplaatst' | 'fout'
 
 /** Grenzen van de grootteschuif; 1 is de beginmaat. Knijpen houdt dezelfde grenzen aan. */
 export const SIZE = { min: 0.2, max: 5 }
@@ -102,9 +113,10 @@ export class ArSession {
         camera.position.set(0, 1.4, 0)
         camera.near = 0.02
         this.XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion })
-        this.stage = new Stage(renderer, scene)
+        this.stage = new Stage(renderer, scene, camera)
         this.stage.anchor.visible = false
-        void this.stage.show(this.sceneId).catch((e) => this.onStatus('fout', String(e?.message ?? e)))
+        this.onStatus('bouwen')
+        void this.stage.show(this.sceneId).then(() => this.onStatus('gebouwd'), (e) => this.onStatus('fout', String(e?.message ?? e)))
         this.last = performance.now()
       },
       onUpdate: () => {

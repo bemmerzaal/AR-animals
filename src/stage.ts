@@ -1,8 +1,9 @@
 import {
   ACESFilmicToneMapping, CircleGeometry, DirectionalLight, Group, Mesh, PCFShadowMap, PMREMGenerator, ShadowMaterial,
-  SRGBColorSpace, type Scene, type Texture, type WebGLRenderer,
+  SRGBColorSpace, type Camera, type Scene, type Texture, type WebGLRenderer,
 } from 'three'
 import { hdr } from './lib/assets'
+import { pictures } from './lib/progress'
 import { clock, gust, water } from './lib/nature'
 import { world } from './scenes'
 import type { World } from './scenes/world'
@@ -18,9 +19,10 @@ export class Stage {
   private pmrem: PMREMGenerator
   private envs = new Map<string, Texture>()
   private grow = 1
+  private warm = new WeakSet<World>()
   private size = 1
 
-  constructor(readonly renderer: WebGLRenderer, readonly scene: Scene, private onSwap: (w: World) => void = () => {}) {
+  constructor(readonly renderer: WebGLRenderer, readonly scene: Scene, private camera: Camera, private onSwap: (w: World) => void = () => {}) {
     renderer.outputColorSpace = SRGBColorSpace
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.toneMappingExposure = 0.95
@@ -43,6 +45,14 @@ export class Stage {
     if (!env) {
       env = this.pmrem.fromEquirectangular(await hdr(w.env.name)).texture
       this.envs.set(w.env.name, env)
+    }
+    // Pas tonen als de plaatjes er zijn en de grafische kaart klaar is: anders zie je zwarte vlakken en hapert het begin
+    await pictures()
+    if (this.wanted !== id) return
+    if (!this.warm.has(w)) {
+      this.scene.environment ??= env
+      await Promise.race([this.renderer.compileAsync(w.group, this.camera, this.scene), new Promise((ok) => setTimeout(ok, 5000))]).catch(() => {})
+      this.warm.add(w)
     }
     if (this.wanted !== id) return
     if (this.current && this.current !== w) this.anchor.remove(this.current.group)

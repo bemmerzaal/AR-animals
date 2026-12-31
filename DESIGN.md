@@ -36,6 +36,7 @@
 - Scènekiezer: rij onderin, altijd met de duim bereikbaar, ook tijdens AR.
 - Grootteschuif: alleen in AR zodra er iets staat, boven de scènekiezer. 100% in het midden, 20% tot 500%.
 - Alleen beeld: de oogknop verbergt alles, ook de adresbalk waar dat kan. Een korte tik op het beeld haalt de knoppen terug; dat staat er 2,6 seconden bij.
+- Laden: hoogtelijnen lichten van buiten naar binnen op met wat er binnen is, met een percentage en wat er gebeurt. Bij de start schermvullend op ink, daarna een kaartje op bone. Korter dan 0,2 seconde: niets tonen.
 - Melding: één regel bovenin, zegt wat je nu moet doen.
 
 ## 6. Techniek

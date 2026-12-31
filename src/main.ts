@@ -1,6 +1,7 @@
 import QRCode from 'qrcode'
 import { ArSession, loadEngine, SIZE, type ArStatus } from './ar'
 import { Ambience } from './audio'
+import { loading } from './loading'
 import { ANIMALS, SCENES, exists } from './scenes'
 import { Viewer } from './viewer'
 
@@ -49,12 +50,17 @@ function mark() {
   $('blurb').textContent = scene?.blurb ?? (animal ? `${animal.title}. ${animal.fact}. In AR kun je het dier op ware grootte naast je zetten.` : '')
 }
 
+const nameOf = (id: string) => (SCENES.find((s) => s.id === id) ?? ANIMALS.find((a) => a.id === id))?.title ?? ''
+const isEngine = (path: string) => path.startsWith('xr/')
+const build = (id: string) => loading(nameOf(id), SCENES.some((s) => s.id === id) ? 'Dieren en landschap ophalen' : 'Dier ophalen', (p) => !isEngine(p), 'Alles op zijn plek zetten')
+
 async function choose(id: string) {
   current = id
   if (ANIMALS.some((a) => a.id === id)) lastAnimal = id
   mark()
   const busy = [...scenes.children].find((b) => b.getAttribute('aria-pressed') === 'true')
   busy?.setAttribute('aria-busy', 'true')
+  const wait = build(id)
   try {
     // Een hele wereld op ware grootte is 30 meter breed; levensgroot is voor losse dieren
     if (ar?.lifeSize && !ANIMALS.some((a) => a.id === id)) {
@@ -72,6 +78,7 @@ async function choose(id: string) {
     say('Deze wereld kon niet laden. Controleer je verbinding en kies hem opnieuw.')
   } finally {
     busy?.removeAttribute('aria-busy')
+    wait.end()
   }
 }
 
@@ -85,7 +92,10 @@ function say(text: string, ms = 0) {
   if (ms) hideAt = window.setTimeout(() => (h.hidden = true), ms)
 }
 
+let arWait: ReturnType<typeof loading> | undefined
 function status(s: ArStatus, detail?: string) {
+  if (s === 'bouwen') arWait = build(current)
+  if (s === 'gebouwd' || s === 'fout') arWait?.end()
   if (s === 'camera') say('Geef toegang tot je camera.')
   if (s === 'zoeken') say('Richt op de poster. Geen poster? Tik op de vloer.')
   $('sizer').hidden = s !== 'geplaatst'
@@ -160,18 +170,22 @@ async function startAr() {
   viewer.stop()
   body.dataset.mode = 'ar'
   $('life').setAttribute('aria-pressed', 'false')
-  say('AR wordt geladen.')
+  say('')
+  const wait = loading('AR starten', 'AR-motor ophalen', isEngine, 'Camera klaarzetten')
   ar = new ArSession(canvas, current, status, showSize)
   if (testAr) (window as unknown as { ar: ArSession }).ar = ar
   try {
     await ar.start(testAr)
+    wait.end()
   } catch (e) {
+    wait.end()
     stopAr()
     say(e instanceof Error ? e.message : 'AR kon niet starten.', 7000)
   }
 }
 
 function stopAr() {
+  arWait?.end()
   ar?.stop()
   ar = undefined
   $('ar')?.remove()
@@ -207,6 +221,7 @@ document.addEventListener('visibilitychange', () => {
 })
 
 viewer.start()
+;(window as unknown as { started: boolean }).started = true
 void choose(current).then(() => {
   // Alvast klaarzetten, zodat AR na de tik meteen start
   if (mobile) setTimeout(() => void loadEngine().catch(() => {}), 1500)

@@ -209,7 +209,7 @@ export async function jungle(): Promise<World> {
   const roar = curve([[0, 0], [29, 0], [30.2, 1], [33.5, 1], [35, 0]], T)
   const duck = curve([[0, 0], [35, 0], [37, 0.45], [45, 0.45], [47, 0]], T)
   const munch = (a: number) => curve([[0, 1], [6 + a, 1], [7.5 + a, 0], [16, 0], [44 + a, 0], [47 + a, 1]], T)
-  const birds = await Promise.all([0, 1].map(() => swimmer('macaw')))
+  const flying = Promise.all([0, 1].map(() => swimmer('macaw')))
   await Promise.all([
     // De tijger drinkt, loopt naar zijn uitkijk en brult daar door het onweer heen
     add('tiger', new Track([
@@ -230,6 +230,7 @@ export async function jungle(): Promise<World> {
   ])
   const flight = loop([[6.2, 4.6, 0], [2.6, 4.0, 5.6], [-3.6, 4.8, 5.2], [-6.4, 5.4, -0.6], [-2.8, 4.9, -5.4], [3.8, 4.3, -5.2]], 10)
   const air: Sample = { pos: new Vector3(), yaw: 0, pitch: 0, speed: 0, turn: 0, dist: 0 }
+  const birds = await flying
   group.add(...birds)
 
   const weather = new Weather({ kind: 'rain', radius: R - 0.1, top: 9.5, height: (x, z) => Math.max(height(x, z), WATER), ...STORM })
