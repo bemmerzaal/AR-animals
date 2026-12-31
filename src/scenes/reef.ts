@@ -226,7 +226,11 @@ export async function reef(): Promise<World> {
     env: { name: 'onderwater', intensity: 0.9 },
     sky: { top: new Color(0x2f8fa8), horizon: new Color(0x0f5a76), ground: new Color(0x06263a) },
     camera: { from: [8.5, 5.6, 13.5], to: [0, 3.1, 0] },
-    sound: 'reef',
+    // De haai gaat elke 26 seconden door de school, de dolfijnen doen 17 seconden over een rondje
+    sound: {
+      bed: 'reef', volume: 1,
+      cues: [{ name: 'shark', at: 3.4, every: 26, volume: 0.9 }, { name: 'dolphin', at: 9, every: 17, volume: 0.8 }, { name: 'swim', at: 13, every: 19, volume: 0.6 }],
+    },
     update(t, dt) {
       for (const s of swims) place(s, t, dt)
 

@@ -7,7 +7,6 @@ import { Viewer } from './viewer'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const body = document.body
 const params = new URLSearchParams(location.search)
-const sound = new Ambience()
 
 const wantedId = params.get('scene')
 let current = exists(wantedId) ? wantedId! : SCENES[0].id
@@ -15,6 +14,12 @@ let lastAnimal = ANIMALS.some((a) => a.id === current) ? current : ANIMALS[0].id
 let ar: ArSession | undefined
 
 const viewer = new Viewer($<HTMLCanvasElement>('view'))
+const sound = new Ambience(() => (ar?.stage ?? viewer.stage).time)
+let soundChosen = false
+function setSound(on: boolean) {
+  sound.toggle(on)
+  $('sound').setAttribute('aria-pressed', String(on))
+}
 
 // --- Keuzes ---
 const chip = (id: string, title: string, on: () => void) => {
@@ -60,7 +65,7 @@ async function choose(id: string) {
     else await viewer.stage.show(id)
     if (current !== id) return
     const w = (ar?.stage ?? viewer.stage).current
-    sound.play(w?.sound ?? 'none')
+    if (w) sound.play(w.sound)
     body.dataset.tone = id === 'rif' ? 'dark' : 'light'
   } catch (e) {
     console.error(e)
@@ -86,9 +91,40 @@ function status(s: ArStatus, detail?: string) {
   $('sizer').hidden = s !== 'geplaatst'
   if (s === 'geplaatst') say('Sleep om te verplaatsen, draai met twee vingers. De grootte stel je onderin in.', 5500)
   if (s === 'fout') {
+    setClean(false)
     say(detail ?? 'AR werkt hier niet.')
   }
 }
+
+// --- Alleen beeld ---
+let cleanTip = 0
+function setClean(on: boolean) {
+  if (on === 'clean' in body.dataset) return
+  clearTimeout(cleanTip)
+  viewer.setBare(on)
+  if (on) {
+    body.dataset.clean = 'tip'
+    cleanTip = window.setTimeout(() => (body.dataset.clean = ''), 2600)
+    // Op Android en computers verdwijnt ook de adresbalk; Safari op iPhone kan dit niet
+    void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {})
+  } else {
+    delete body.dataset.clean
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+  }
+}
+$('clean').addEventListener('click', () => setClean(true))
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) setClean(false)
+})
+document.addEventListener('keydown', () => setClean(false))
+// Eén korte tik haalt de knoppen terug; slepen en knijpen blijven gewoon werken
+let tap: { id: number; x: number; y: number; t: number } | undefined
+document.addEventListener('pointerdown', (e) => {
+  tap = e.isPrimary && 'clean' in body.dataset ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : undefined
+}, true)
+document.addEventListener('pointerup', (e) => {
+  if (tap?.id === e.pointerId && e.timeStamp - tap.t < 400 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10) setClean(false)
+}, true)
 
 // --- Grootte ---
 // De schuif loopt in verhoudingen: naar links even ver kleiner als naar rechts groter, met 100% in het midden
@@ -115,6 +151,8 @@ if (!mobile && !testAr) {
 }
 
 async function startAr() {
+  // Deze tik is het moment waarop iOS geluid toestaat
+  if (!soundChosen) setSound(true)
   const canvas = document.createElement('canvas')
   canvas.id = 'ar'
   canvas.setAttribute('aria-label', 'Camerabeeld met de gekozen wereld')
@@ -138,6 +176,7 @@ function stopAr() {
   ar = undefined
   $('ar')?.remove()
   body.dataset.mode = 'home'
+  setClean(false)
   $('sizer').hidden = true
   showSize(1)
   say('')
@@ -158,9 +197,9 @@ $('life').addEventListener('click', (e) => {
   ;(e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(on))
   say(on ? 'Ware grootte. Doe een stap achteruit en kijk om je heen.' : 'Terug op tafelformaat.', 3500)
 })
-$('sound').addEventListener('click', (e) => {
-  sound.toggle()
-  ;(e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(sound.on))
+$('sound').addEventListener('click', () => {
+  soundChosen = true
+  setSound(!sound.on)
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) viewer.stop()

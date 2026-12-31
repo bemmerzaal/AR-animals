@@ -11,6 +11,12 @@ Wildspoor: web-AR met dieren, voor iPhone en Android. three.js + 8th Wall-engine
 
 ## Change log
 
+### 2026-12-31 — Alleen beeld en geluid per scène
+- Oogknop zet `body[data-clean]`: alles weg, een tik op het beeld haalt de knoppen terug (`setClean` in `src/main.ts`)
+- Geluid komt uit `public/sound` (ElevenLabs via `tools/sounds.py`); `World.sound` heeft een achtergrond en `cues` op scènetijd. Schuif je met de tijden in een scène, schuif dan ook de cues
+- Geluid gaat aan bij de start van AR, want iOS vraagt een tik
+- Gemaakt op het gratis ElevenLabs-abonnement: niet commercieel, en "elevenlabs.io" moet in de paginatitel blijven staan
+
 ### 2026-12-31 — Grootteschuif in AR
 - Schuif `#size` (20–500%, logaritmisch) stuurt `ArSession.setScale`; knijpen gebruikt dezelfde grenzen
 - `goal.radius` is de straal op tafel, los van de wereld: snel wisselen vermenigvuldigde de grootte eerder dubbel

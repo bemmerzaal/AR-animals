@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <title>Wildspoor: dieren in augmented reality</title>
+    <title>Wildspoor: dieren in augmented reality, geluid via elevenlabs.io</title>
     <meta name="description" content="Scan de poster en zie een savannejacht, een koraalrif of de poolzee op je eigen tafel. Zonder app." />
     <meta name="theme-color" content="#1c2a22" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -19,8 +19,11 @@
 
     <p id="hint" class="hint" role="status" hidden></p>
 
+    <p class="clean-tip" role="status">Tik op het beeld om de knoppen terug te halen.</p>
+
     <div class="tools" id="tools">
       <button id="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" /><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></svg><span>Geluid</span></button>
+      <button id="clean" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM5 19L19 5" /></svg><span>Verberg alle knoppen</span></button>
       <button id="life" type="button" aria-pressed="false" class="ar-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 20h5v-5M4 4l7 7M20 20l-7-7" /></svg><span>Levensgroot</span></button>
       <button id="again" type="button" class="ar-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 1 2 5M5 12V7M5 12h5" /></svg><span>Opnieuw plaatsen</span></button>
       <button id="close" type="button" class="ar-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg><span>Stop AR</span></button>
@@ -43,7 +46,7 @@
         <canvas id="qr" width="264" height="264" aria-label="QR-code naar deze pagina"></canvas>
         <p>AR werkt op je telefoon. Scan de code met je camera, of <a href="./poster.pdf" target="_blank" rel="noopener">print de poster</a> en scan die.</p>
       </div>
-      <p class="credit">AR-motor: <a href="./xr/LICENSE" target="_blank" rel="noopener">© 2026 Niantic Spatial, Inc.</a>, geleverd zonder garantie</p>
+      <p class="credit">AR-motor: <a href="./xr/LICENSE" target="_blank" rel="noopener">© 2026 Niantic Spatial, Inc.</a>, geleverd zonder garantie. Geluid: <a href="https://elevenlabs.io" target="_blank" rel="noopener">elevenlabs.io</a></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

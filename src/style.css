@@ -80,6 +80,13 @@ body:not([data-mode='ar']) .ar-only { display: none; }
 [data-mode='ar'] .scenes [aria-pressed='true'] { background: var(--ink); }
 [data-mode='ar'] .animals button { background: var(--bone); border-radius: var(--r1); }
 
+.clean-tip { display: none; }
+[data-clean] :is(.brand, .hint, .tools, .panel) { display: none !important; }
+[data-clean='tip'] .clean-tip {
+  display: block; position: fixed; z-index: 2; left: var(--edge); right: var(--edge); bottom: calc(var(--s5) + env(safe-area-inset-bottom)); margin-inline: auto; width: fit-content;
+  background: var(--bone); padding: var(--s3) var(--s4); border-radius: var(--r2); line-height: 1.35; pointer-events: none;
+}
+
 @media (min-width: 800px) {
   .brand { top: var(--s6); left: var(--s6); }
   .brand h1 { font-size: 2.75rem; }

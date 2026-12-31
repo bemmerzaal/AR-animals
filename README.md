@@ -46,4 +46,6 @@ De modellen in `public/animals` zijn gegenereerd met Tripo 3D (via Higgsfield). 
 python3 -I tools/rig.py <map met ruwe glb's> public/animals lion
 ```
 
+De geluiden in `public/sound` zijn eenmalig gemaakt met ElevenLabs via `tools/sounds.py` (sleutel in `ELEVENLABS_API_KEY`, nooit in de repository). Ze komen van een gratis abonnement: niet voor commercieel gebruik, en met vermelding van elevenlabs.io in de paginatitel.
+
 Alleen de kleine visjes in de grote school komen uit `tools/sculpt.py`. Dat script kan ook alle andere dieren maken, maar overschrijft dan de realistische versies.

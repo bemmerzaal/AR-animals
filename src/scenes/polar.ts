@@ -222,7 +222,14 @@ export async function polar(): Promise<World> {
     env: { name: 'dawn', intensity: 0.8 },
     sky: { top: new Color(0x86a9c4), horizon: new Color(0xe3dfe0), ground: new Color(0x8fa7b6) },
     camera: { from: [10, 6.4, 16.5], to: [0, -1.1, 0.6] },
-    sound: 'polar',
+    sound: {
+      bed: 'polar', volume: 0.8,
+      cues: [
+        { name: 'blow', at: 3.6, every: T, volume: 0.6 }, { name: 'orca', at: 7.5, every: T, volume: 0.45 }, { name: 'wave', at: 12, every: T, volume: 0.9 },
+        { name: 'seal', at: 17.2, every: T, volume: 0.6 }, { name: 'bear', at: 20, every: T, volume: 0.5 }, { name: 'orca', at: 24, every: T, volume: 0.4 },
+        { name: 'blow', at: 28.2, every: T, volume: 0.8 }, { name: 'splash', at: 29.95, every: T, volume: 1 },
+      ],
+    },
     update(t, dt) {
       const b = bearTrack.at(t, sample)
       bear.position.set(b.pos.x, iceTop(b.pos.x, b.pos.z), b.pos.z)

@@ -1,123 +1,117 @@
-import type { World } from './scenes/world'
+import type { Soundscape } from './scenes/world'
 
-/** Achtergrondgeluid, volledig berekend. Geen audiobestanden nodig. */
+const base = import.meta.env.BASE_URL
+const FADE = 2.5
+
+/**
+ * Geluid bij de werelden: een achtergrond die rondloopt en geluiden op het moment dat er iets gebeurt.
+ * De bestanden in public/sound komen uit tools/sounds.py.
+ */
 export class Ambience {
   private ctx?: AudioContext
+  private master?: AudioNode
   private out?: GainNode
-  private stopFns: (() => void)[] = []
-  private kind: World['sound'] = 'none'
+  private scape?: Soundscape
+  private buffers = new Map<string, Promise<AudioBuffer>>()
+  private last = 0
+  private bedAt = 0
   on = false
 
+  /** @param clock tijd van de wereld die nu speelt, zodat beeld en geluid gelijk lopen */
+  constructor(private clock: () => number) {
+    setInterval(() => this.tick(), 60)
+    // iOS onderbreekt het geluid bij een telefoontje of als de camera start
+    const wake = () => {
+      if (this.on && !document.hidden && this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
+    }
+    document.addEventListener('pointerup', wake)
+    document.addEventListener('visibilitychange', () => (document.hidden ? void this.ctx?.suspend() : wake()))
+  }
+
+  /** Aanzetten moet vanuit een tik gebeuren, anders blijft het op iOS stil. */
   toggle(on = !this.on) {
+    if (on === this.on) return
     this.on = on
     if (on) {
-      this.ctx ??= new AudioContext()
+      if (!this.ctx) {
+        this.ctx = new AudioContext()
+        this.master = this.ctx.createDynamicsCompressor()
+        this.master.connect(this.ctx.destination)
+      }
       void this.ctx.resume()
-      this.play(this.kind)
+      if (this.scape) this.play(this.scape)
     } else this.silence()
   }
 
-  play(kind: World['sound']) {
-    this.kind = kind
-    if (!this.on || !this.ctx) return
+  play(scape: Soundscape) {
+    this.scape = scape
+    if (!this.on || !this.ctx || !this.master) return
     this.silence()
-    const c = this.ctx
-    const out = (this.out = c.createGain())
+    const c = this.ctx, out = (this.out = c.createGain())
     out.gain.setValueAtTime(0, c.currentTime)
     out.gain.linearRampToValueAtTime(1, c.currentTime + 1.2)
-    out.connect(c.destination)
-    if (kind === 'savanna') {
-      this.noise(420, 'lowpass', 0.05, 0.13)
-      this.every(260, () => this.chirp(4300 + Math.random() * 260, 0.012))
-      this.every(5200, () => this.bird())
-    } else if (kind === 'reef') {
-      this.noise(190, 'lowpass', 0.22, 0.09)
-      this.every(420, () => this.bubble())
-      this.every(7000, () => this.call(620, 880, 0.9))
-    } else if (kind === 'polar') {
-      this.noise(560, 'bandpass', 0.16, 0.17)
-      this.every(1400, () => this.bubble(0.025))
-      this.every(6500, () => this.call(900, 1450, 0.7))
+    out.connect(this.master)
+    this.last = this.clock()
+    this.bedAt = 0
+    for (const n of [scape.bed, ...scape.cues.map((q) => q.name)]) this.load(n).catch(() => {})
+  }
+
+  private load(name: string) {
+    let b = this.buffers.get(name)
+    if (!b) {
+      b = fetch(`${base}sound/${name}.mp3`).then(async (r) => {
+        if (!r.ok) throw new Error(`Geluid ${name} ontbreekt`)
+        return this.ctx!.decodeAudioData(await r.arrayBuffer())
+      })
+      this.buffers.set(name, b)
+      b.catch(() => this.buffers.delete(name))
     }
+    return b
   }
 
   private silence() {
-    this.stopFns.forEach((f) => f())
-    this.stopFns = []
     const o = this.out, c = this.ctx
     if (o && c) {
+      o.gain.cancelScheduledValues(c.currentTime)
       o.gain.setTargetAtTime(0, c.currentTime, 0.15)
-      setTimeout(() => o.disconnect(), 800)
+      setTimeout(() => o.disconnect(), 900)
     }
     this.out = undefined
   }
 
-  private every(ms: number, fn: () => void) {
-    let id = 0
-    const next = () => {
-      id = window.setTimeout(() => {
-        fn()
-        next()
-      }, ms * (0.5 + Math.random()))
+  private tick() {
+    const { ctx, out, scape } = this
+    if (!ctx || !out || !scape || ctx.state !== 'running') return
+    // De achtergrond vloeit telkens over in een nieuwe start, zo hoor je geen naad
+    if (ctx.currentTime >= this.bedAt) {
+      this.bedAt = Infinity
+      this.load(scape.bed).then((b) => {
+        if (this.out !== out) return
+        const t = ctx.currentTime, g = this.start(b, out, 0, t)
+        g.gain.linearRampToValueAtTime(scape.volume, t + FADE)
+        g.gain.setValueAtTime(scape.volume, t + b.duration - FADE)
+        g.gain.linearRampToValueAtTime(0, t + b.duration)
+        this.bedAt = t + b.duration - FADE
+      }).catch(() => (this.bedAt = ctx.currentTime + 5))
     }
-    next()
-    this.stopFns.push(() => clearTimeout(id))
+    const now = this.clock(), before = this.last
+    this.last = now
+    if (now <= before || now - before > 1) return
+    for (const q of scape.cues) {
+      if (Math.floor((now - q.at) / q.every) <= Math.floor((before - q.at) / q.every)) continue
+      this.load(q.name).then((b) => {
+        // Kwam het bestand te laat binnen, dan hoort het niet meer bij het beeld
+        if (this.out === out && this.clock() - now < 0.6) this.start(b, out, q.volume, ctx.currentTime)
+      }).catch(() => {})
+    }
   }
 
-  private noise(freq: number, type: BiquadFilterType, vol: number, rate: number) {
-    const c = this.ctx!
-    const buf = c.createBuffer(1, c.sampleRate * 4, c.sampleRate)
-    const d = buf.getChannelData(0)
-    let b = 0
-    for (let i = 0; i < d.length; i++) d[i] = b = b * 0.97 + (Math.random() * 2 - 1) * 0.22
-    // Naadloos rondlopen
-    for (let i = 0; i < 4000; i++) d[i] = d[i] * (i / 4000) + d[d.length - 4000 + i] * (1 - i / 4000)
-    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain()
-    s.buffer = buf
-    s.loop = true
-    s.loopEnd = 4 - 4000 / c.sampleRate
-    f.type = type
-    f.frequency.value = freq
-    g.gain.value = vol
-    l.frequency.value = rate
-    lg.gain.value = vol * 0.45
-    l.connect(lg).connect(g.gain)
-    s.connect(f).connect(g).connect(this.out!)
-    s.start()
-    l.start()
-    this.stopFns.push(() => {
-      s.stop(c.currentTime + 0.8)
-      l.stop(c.currentTime + 0.8)
-    })
-  }
-
-  private tone(f0: number, f1: number, dur: number, vol: number, delay = 0, type: OscillatorType = 'sine') {
-    if (!this.out) return
-    const c = this.ctx!, t = c.currentTime + delay
-    const o = c.createOscillator(), g = c.createGain()
-    o.type = type
-    o.frequency.setValueAtTime(f0, t)
-    o.frequency.exponentialRampToValueAtTime(f1, t + dur)
-    g.gain.setValueAtTime(0, t)
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.03, dur * 0.3))
-    g.gain.exponentialRampToValueAtTime(1e-4, t + dur)
-    o.connect(g).connect(this.out)
-    o.start(t)
-    o.stop(t + dur + 0.02)
-  }
-  private chirp(f: number, v: number) {
-    for (let i = 0; i < 3; i++) this.tone(f, f * 0.98, 0.028, v, i * 0.04)
-  }
-  private bird() {
-    const f = 1500 + Math.random() * 900
-    for (let i = 0; i < 4; i++) this.tone(f * 1.2, f * 0.85, 0.13, 0.02, i * 0.2)
-  }
-  private bubble(v = 0.045) {
-    const f = 280 + Math.random() * 500
-    this.tone(f, f * 2.1, 0.09 + Math.random() * 0.07, v)
-  }
-  private call(a: number, b: number, d: number) {
-    this.tone(a, b, d, 0.018)
-    this.tone(b, a * 0.9, d * 0.8, 0.014, d)
+  private start(buffer: AudioBuffer, out: AudioNode, volume: number, at: number) {
+    const s = this.ctx!.createBufferSource(), g = this.ctx!.createGain()
+    s.buffer = buffer
+    g.gain.setValueAtTime(volume, at)
+    s.connect(g).connect(out)
+    s.start(at)
+    return g
   }
 }

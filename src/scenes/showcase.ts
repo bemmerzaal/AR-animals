@@ -1,7 +1,7 @@
 import { CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three'
 import { Track, loop, type Sample } from '../lib/math'
 import { LAND, SEA, swimmer, walker, type LandName, type SeaName } from '../lib/species'
-import type { World } from './world'
+import type { Soundscape, World } from './world'
 
 export const ANIMALS: { id: LandName | SeaName; title: string; fact: string }[] = [
   { id: 'lion', title: 'Leeuw', fact: 'Schouderhoogte 1,15 m' },
@@ -18,6 +18,16 @@ export const ANIMALS: { id: LandName | SeaName; title: string; fact: string }[] 
   { id: 'turtle', title: 'Zeeschildpad', fact: 'Lengte 1,25 m' },
   { id: 'seal', title: 'Zeehond', fact: 'Lengte 1,6 m' },
 ]
+
+const voice = (bed: string, name: string, every: number, volume = 0.8): Soundscape =>
+  ({ bed, volume: bed === 'reef' ? 0.7 : 0.45, cues: [{ name, at: 1.2, every, volume }] })
+const VOICE: Record<LandName | SeaName, Soundscape> = {
+  lion: voice('savanna', 'lion', 18), lioness: voice('savanna', 'lioness', 13), elephant: voice('savanna', 'elephant', 16),
+  giraffe: voice('savanna', 'giraffe', 11), zebra: voice('savanna', 'zebra', 13), gazelle: voice('savanna', 'gazelle', 10),
+  polarbear: voice('polar', 'bear', 14), seal: voice('polar', 'seal', 11), orca: voice('reef', 'orca', 15, 0.5),
+  shark: voice('reef', 'shark', 15), dolphin: voice('reef', 'dolphin', 12), manta: voice('reef', 'swim', 12), turtle: voice('reef', 'swim', 12),
+  tang: voice('reef', 'swim', 12), clownfish: voice('reef', 'swim', 12),
+}
 
 const sample: Sample = { pos: new Vector3(), yaw: 0, pitch: 0, speed: 0, turn: 0, dist: 0 }
 
@@ -79,7 +89,7 @@ export async function showcase(id: LandName | SeaName): Promise<World> {
     env: { name: 'studio', intensity: 0.75 },
     sky: { top: new Color(0xc9cdbb), horizon: new Color(0xe9e5d3), ground: new Color(0xb9b69f) },
     camera: { from: [c * 0.9, R * 0.95 + 0.3, c * 1.15], to: [0, size * (land ? 0.42 : 0.4), 0] },
-    sound: 'none',
+    sound: VOICE[id],
     update,
   }
 }

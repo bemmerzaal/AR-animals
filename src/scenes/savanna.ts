@@ -244,7 +244,15 @@ export async function savanna(): Promise<World> {
     env: { name: 'sunset', intensity: 0.75 },
     sky: { top: new Color(0x8fb4cc), horizon: new Color(0xf2d9ae), ground: new Color(0xb89466) },
     camera: { from: [15, 8.5, 17], to: [0.5, 0.6, 0] },
-    sound: 'savanna',
+    sound: {
+      bed: 'savanna', volume: 0.8,
+      cues: [
+        { name: 'lioness', at: 8, every: T, volume: 0.5 }, { name: 'zebra', at: 12.5, every: T, volume: 0.8 },
+        { name: 'gallop', at: 13, every: T, volume: 1 }, { name: 'elephant', at: 14.4, every: T, volume: 0.7 },
+        { name: 'gazelle', at: 18, every: T, volume: 0.35 }, { name: 'rumble', at: 28, every: T, volume: 0.6 },
+        { name: 'drink', at: 9.5, every: T, volume: 0.6 }, { name: 'lion', at: 40, every: T, volume: 0.8 },
+      ],
+    },
     update(time, dt) {
       for (const { w, track, pose } of actors) {
         const s = track.at(time, sample)

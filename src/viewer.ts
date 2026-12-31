@@ -14,6 +14,7 @@ export class Viewer {
   private last = 0
   private running = false
   private touched = false
+  private bare = false
   private observer: ResizeObserver
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -61,6 +62,12 @@ export class Viewer {
     if (!this.touched) this.controls.update()
   }
 
+  /** Zonder paneel staat het beeld in het midden. */
+  setBare(on: boolean) {
+    this.bare = on
+    this.resize()
+  }
+
   private resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas
     if (!w || !h) return
@@ -68,7 +75,8 @@ export class Viewer {
     this.camera.aspect = w / h
     // Onderin staat het paneel: schuif het beeld iets omhoog
     const wide = w >= 800
-    this.camera.setViewOffset(w, h, wide ? -Math.min(236, w * 0.2) : 0, wide ? 0 : h * 0.13, w, h)
+    if (this.bare) this.camera.clearViewOffset()
+    else this.camera.setViewOffset(w, h, wide ? -Math.min(236, w * 0.2) : 0, wide ? 0 : h * 0.13, w, h)
     this.camera.updateProjectionMatrix()
   }
 
